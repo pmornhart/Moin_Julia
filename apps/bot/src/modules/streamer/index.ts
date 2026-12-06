@@ -5,6 +5,11 @@ import {
   STREAMER_KICK_CHANNEL,
   streamerStatusKey,
   streamerModLogKey,
+  streamerEventLogKey,
+  STREAM_EVENT_KINDS,
+  type StreamEvent,
+  type StreamEventKind,
+  type StreamEventLogEntry,
   type StreamModLogEntry,
   type KickWebhookEvent,
   type StreamChatMessage,
@@ -37,6 +42,7 @@ import { handleChatCommand, timerDue, type QuoteStore, type TimerState } from '.
 import { fromKick, fromTwitch } from './logic.js';
 import { checkChatMessage, decideAction, warnText, type ModDecision } from './moderation.js';
 import { activeViewers, handleGiveawayKeyword, intervalPoints, type GiveawayPort, type OpenGiveaway, type PendingDuel, type PointsStore, type ViewerRef } from './economy.js';
+import { cheerFromChat, fromKickEvent, fromTwitchFollow, fromTwitchNotification, isRepeatFollow, KICK_EVENT_TYPES, planEvent, testEvent, type TwitchChatNotification } from './events.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
 /**
@@ -52,6 +58,8 @@ interface PlatformConn {
   channel: LoadedStreamAccount;
   creds: AppCreds;
   socket?: TwitchEventSocket;
+  /** S6: zweite Verbindung mit dem Token des Streamers (Follows brauchen seine Rechte) */
+  eventSocket?: TwitchEventSocket;
 }
 
 interface GuildConn {
@@ -75,6 +83,8 @@ interface GuildConn {
   duels: Map<string, PendingDuel>;
   lastPointsAt: number;
   giveawayCache?: { at: number; value: OpenGiveaway | null };
+  /** S6: schon bedankte Follows */
+  follows: Map<string, number>;
 }
 
 const STREAM_CACHE_MS = 60_000;
@@ -107,7 +117,10 @@ class StreamerRuntime {
   async stop(): Promise<void> {
     if (this.statusTimer) clearInterval(this.statusTimer);
     if (this.timerLoop) clearInterval(this.timerLoop);
-    for (const conn of this.guilds.values()) conn.twitch?.socket?.stop();
+    for (const conn of this.guilds.values()) {
+      conn.twitch?.socket?.stop();
+      conn.twitch?.eventSocket?.stop();
+    }
     this.guilds.clear();
     await this.subscriber?.quit().catch(() => undefined);
   }
@@ -117,19 +130,20 @@ class StreamerRuntime {
     const enabled = await this.bot.modules.isEnabled(guildId, 'streamer');
     const config = await this.bot.modules.config(guildId, 'streamer', parseStreamerConfig);
     const accounts = enabled ? await loadStreamAccounts(this.bot.prisma, guildId) : [];
-    const signature = JSON.stringify([enabled, config.platforms, accounts.map((a) => [a.platform, a.role, a.platformUserId, a.id])]);
+    const signature = JSON.stringify([enabled, config.platforms, config.events.enabled, accounts.map((a) => [a.platform, a.role, a.platformUserId, a.id])]);
     const existing = this.guilds.get(guildId);
     if (existing?.signature === signature) {
       existing.config = config;
       return;
     }
     existing?.twitch?.socket?.stop();
+    existing?.twitch?.eventSocket?.stop();
     this.guilds.delete(guildId);
     if (!enabled) {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now() };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now(), follows: existing?.follows ?? new Map() };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -153,16 +167,26 @@ class StreamerRuntime {
         continue;
       }
       conn[platform] = { bot, channel, creds };
-      if (platform === 'twitch') this.connectTwitch(guildId, conn.twitch!);
-      else await this.connectKick(guildId, conn.kick!);
+      if (platform === 'twitch') this.connectTwitch(guildId, conn.twitch!, config.events.enabled);
+      else await this.connectKick(guildId, conn.kick!, config.events.enabled);
     }
     await this.writeStatus(guildId);
   }
 
-  private connectTwitch(guildId: string, pc: PlatformConn): void {
+  private connectTwitch(guildId: string, pc: PlatformConn, events: boolean): void {
+    const chatCondition = { broadcaster_user_id: pc.channel.platformUserId, user_id: pc.bot.platformUserId };
     const socket = new TwitchEventSocket({
-      onWelcome: (sessionId) => twitchSubscribe(this.bot.prisma, pc.bot, pc.creds, sessionId, 'channel.chat.message', '1', { broadcaster_user_id: pc.channel.platformUserId, user_id: pc.bot.platformUserId }),
+      onWelcome: async (sessionId) => {
+        await twitchSubscribe(this.bot.prisma, pc.bot, pc.creds, sessionId, 'channel.chat.message', '1', chatCondition);
+        // S6: Abos, Geschenke und Raids kommen als Chat-Hinweis – gleiche Rechte wie der Chat
+        if (events) await twitchSubscribe(this.bot.prisma, pc.bot, pc.creds, sessionId, 'channel.chat.notification', '1', chatCondition).catch((e: unknown) => this.setEventsError(guildId, 'twitch', e));
+      },
       onNotification: (type, event) => {
+        if (type === 'channel.chat.notification') {
+          const e = fromTwitchNotification(event as TwitchChatNotification);
+          if (e) void this.onEvent(guildId, e);
+          return;
+        }
         if (type !== 'channel.chat.message') return;
         void this.onChat(guildId, fromTwitch(event as Parameters<typeof fromTwitch>[0]));
       },
@@ -171,15 +195,53 @@ class StreamerRuntime {
     });
     pc.socket = socket;
     socket.start();
+    if (events) this.connectTwitchFollows(guildId, pc);
   }
 
-  private async connectKick(guildId: string, pc: PlatformConn): Promise<void> {
+  /** Follows: Twitch verlangt dafür einen Mod des Kanals – wir nehmen den Streamer selbst */
+  private connectTwitchFollows(guildId: string, pc: PlatformConn): void {
+    const broadcaster = pc.channel.platformUserId;
+    const socket = new TwitchEventSocket({
+      onWelcome: async (sessionId) => {
+        try {
+          await twitchSubscribe(this.bot.prisma, pc.channel, pc.creds, sessionId, 'channel.follow', '2', { broadcaster_user_id: broadcaster, moderator_user_id: broadcaster });
+        } catch (error) {
+          throw error instanceof StreamAuthError ? new Error('Twitch gibt die Follows nicht frei – bitte „Dein Kanal“ neu verbinden.') : error;
+        }
+      },
+      onNotification: (type, event) => {
+        if (type === 'channel.follow') void this.onEvent(guildId, fromTwitchFollow(event as Parameters<typeof fromTwitchFollow>[0]));
+      },
+      onRevoked: (_type, status) => this.setEventsError(guildId, 'twitch', new Error(`Twitch hat das Follow-Abo beendet (${status}).`)),
+      onStatus: (state, error) => {
+        if (state === 'error') this.setEventsError(guildId, 'twitch', new Error(error ?? 'Follows nicht verfügbar'));
+        else if (state === 'connected') this.setEventsError(guildId, 'twitch', null);
+      },
+    });
+    pc.eventSocket = socket;
+    socket.start();
+  }
+
+  private setEventsError(guildId: string, platform: StreamPlatformId, error: unknown): void {
+    const st = this.guilds.get(guildId)?.status[platform];
+    if (!st) return;
+    const message = error ? (error instanceof Error ? error.message : String(error)) : undefined;
+    if (st.eventsError === message) return;
+    st.eventsError = message;
+    if (message) this.bot.logger.warn({ guildId, platform, err: message }, 'Streamer-Events: Abo fehlgeschlagen');
+    void this.writeStatus(guildId);
+  }
+
+  private async connectKick(guildId: string, pc: PlatformConn, events: boolean): Promise<void> {
     try {
       await kickEnsureSubscriptions(this.bot.prisma, pc.channel, pc.creds, KICK_EVENTS);
       this.setStatus(guildId, 'kick', { state: 'connected' });
     } catch (error) {
       this.setStatus(guildId, 'kick', { state: 'error', error: error instanceof Error ? error.message : String(error) });
+      return;
     }
+    // S6: getrennt, damit ein abgelehntes Ereignis den Chat nicht lahmlegt
+    if (events) await kickEnsureSubscriptions(this.bot.prisma, pc.channel, pc.creds, KICK_EVENT_TYPES).catch((e: unknown) => this.setEventsError(guildId, 'kick', e));
   }
 
   private onKick(raw: string): void {
@@ -189,7 +251,14 @@ class StreamerRuntime {
     } catch {
       return;
     }
-    if (event.type !== 'chat.message.sent') return;
+    if (event.type !== 'chat.message.sent') {
+      const e = fromKickEvent(event.type, event.body);
+      if (!e) return;
+      for (const [guildId, conn] of this.guilds) {
+        if (conn.kick?.channel.platformUserId === e.channelId) void this.onEvent(guildId, e);
+      }
+      return;
+    }
     const msg = fromKick(event.body);
     if (!msg) return;
     // Ein Kick-Kanal kann auf mehreren Servern verbunden sein
@@ -206,6 +275,8 @@ class StreamerRuntime {
     const st = conn.status[msg.platform];
     if (st) st.lastMessageAt = new Date().toISOString();
     for (const [key, t] of conn.timers) if (key.endsWith(`:${msg.platform}`)) t.linesSince++;
+    const cheer = cheerFromChat(msg);
+    if (cheer) void this.onEvent(guildId, cheer);
     const verdict = checkChatMessage(msg, conn.config.moderation, conn.permits);
     if (verdict) {
       await this.moderate(guildId, msg, decideAction(verdict, msg, conn.config.moderation, conn.strikes));
@@ -237,6 +308,43 @@ class StreamerRuntime {
       return null;
     });
     if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  // ── S6: Ereignisse ────────────────────────────────────────────────────────
+
+  /** Follow, Abo, Raid …: Danke im Chat, Punkte gutschreiben, fürs Dashboard merken */
+  async onEvent(guildId: string, e: StreamEvent, test = false): Promise<void> {
+    const conn = this.guilds.get(guildId);
+    const pc = conn?.[e.platform];
+    if (!conn || !pc) return;
+    if (!test && e.kind === 'follow' && isRepeatFollow(conn.follows, e)) return;
+    const plan = planEvent(e, conn.config.events, conn.config.points.enabled);
+    let reply = '';
+    if (plan) {
+      if (plan.points > 0) await this.pointsStore(guildId).add(e.platform, { userId: e.userId, login: e.login, displayName: e.displayName }, plan.points).catch(() => undefined);
+      reply = await fillStreamPlaceholders(plan.template, { user: e.displayName, args: [], channel: pc.channel.displayName, platform: e.platform }, {
+        stream: () => this.streamInfo(guildId, e.platform),
+        count: (name, inc) => this.count(guildId, name, inc),
+        points: () => (e.userId ? this.pointsStore(guildId).balance(e.platform, e.userId) : Promise.resolve(0)),
+      });
+      await this.send(guildId, e.platform, reply).catch(() => undefined);
+    }
+    const entry: StreamEventLogEntry = { at: new Date().toISOString(), platform: e.platform, kind: e.kind, user: e.displayName, amount: e.amount, reply, ...(test ? { test } : {}) };
+    const key = streamerEventLogKey(guildId);
+    await this.bot.redis
+      .multi()
+      .lpush(key, JSON.stringify(entry))
+      .ltrim(key, 0, 49)
+      .expire(key, 7 * 86_400)
+      .exec()
+      .catch(() => undefined);
+  }
+
+  /** Test-Knopf im Dashboard: event:<art>:<plattform> */
+  async testEvent(guildId: string, kind: StreamEventKind, platform: StreamPlatformId): Promise<void> {
+    const pc = this.guilds.get(guildId)?.[platform];
+    if (!pc) return;
+    await this.onEvent(guildId, testEvent(kind, platform, pc.channel.platformUserId), true);
   }
 
   // ── S5: Punkte und Giveaways ──────────────────────────────────────────────
@@ -501,7 +609,8 @@ class StreamerRuntime {
   private setStatus(guildId: string, platform: StreamPlatformId, s: Omit<StreamerPlatformStatus, 'updatedAt'>, write = false): void {
     const conn = this.guilds.get(guildId);
     if (!conn) return;
-    conn.status[platform] = { ...s, lastMessageAt: conn.status[platform]?.lastMessageAt, updatedAt: new Date().toISOString() };
+    const prev = conn.status[platform];
+    conn.status[platform] = { eventsError: prev?.eventsError, ...s, lastMessageAt: prev?.lastMessageAt, updatedAt: new Date().toISOString() };
     if (write) void this.writeStatus(guildId);
   }
 
@@ -525,6 +634,10 @@ export const streamerModule: BotModule = {
   },
   async onAction(bot, guildId, action) {
     const [kind, platform, sub] = action.split(':');
+    if (kind === 'event' && STREAM_EVENT_KINDS.includes(platform as StreamEventKind) && (sub === 'twitch' || sub === 'kick')) {
+      await runtime?.testEvent(guildId, platform as StreamEventKind, sub).catch((e: unknown) => bot.logger.warn({ err: e, guildId }, 'Event-Test fehlgeschlagen'));
+      return;
+    }
     if (kind === 'giveaway' && platform && sub) {
       await runtime?.announceGiveaway(guildId, platform, sub).catch((e: unknown) => bot.logger.warn({ err: e, guildId }, 'Giveaway-Ansage fehlgeschlagen'));
       return;

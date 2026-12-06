@@ -13,6 +13,7 @@ interface TwitchChatEvent {
   message_id: string;
   message: { text: string };
   badges?: { set_id: string }[];
+  cheer?: { bits: number } | null;
 }
 
 export function fromTwitch(event: TwitchChatEvent): StreamChatMessage {
@@ -25,6 +26,7 @@ export function fromTwitch(event: TwitchChatEvent): StreamChatMessage {
     displayName: event.chatter_user_name,
     text: event.message?.text ?? '',
     ...twitchBadgeFlags(event.badges ?? []),
+    ...(event.cheer?.bits ? { bits: event.cheer.bits } : {}),
   };
 }
 

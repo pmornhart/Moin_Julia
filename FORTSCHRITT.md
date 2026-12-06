@@ -175,7 +175,7 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] S3 Befehle, Timer, Platzhalter, Zitate, Zähler → **0.72.0**, siehe [90-streamer-befehle.md](docs/bauprotokoll/90-streamer-befehle.md)
   - [x] S4 Chat-Moderation → **0.73.0**, siehe [91-streamer-moderation.md](docs/bauprotokoll/91-streamer-moderation.md)
   - [x] S5 Punkte, Chat-Spiele, Giveaways → **0.75.0**, siehe [93-streamer-punkte.md](docs/bauprotokoll/93-streamer-punkte.md)
-  - [ ] S6 Events im Chat
+  - [x] S6 Events im Chat → **0.76.0**, siehe [94-streamer-events.md](docs/bauprotokoll/94-streamer-events.md)
   - [ ] S7 Spotify
   - [ ] S8 Overlays für OBS
   - [ ] S9 BotRix-Import (über Philips PC)

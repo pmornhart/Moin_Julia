@@ -42,6 +42,8 @@ export interface StreamerPlatformStatus {
   error?: string;
   /** Letzte Chat-Nachricht, die angekommen ist (ISO) */
   lastMessageAt?: string;
+  /** S6: Ereignisse (Follows, Subs …) gehen nicht – Chat läuft trotzdem */
+  eventsError?: string;
   updatedAt: string;
 }
 export type StreamerStatus = Partial<Record<StreamPlatformId, StreamerPlatformStatus>>;
@@ -241,6 +243,102 @@ export interface StreamGiveawayWinner {
   at: string;
 }
 
+/** S6: Ereignisse im Chat (Follows, Subs, Raids …) */
+export const STREAM_EVENT_KINDS = ['follow', 'sub', 'resub', 'giftsub', 'cheer', 'raid', 'kicks'] as const;
+export type StreamEventKind = (typeof STREAM_EVENT_KINDS)[number];
+export const STREAM_EVENT_LABELS: Record<StreamEventKind, string> = {
+  follow: 'Neuer Follower',
+  sub: 'Neues Abo',
+  resub: 'Abo verlängert',
+  giftsub: 'Abos verschenkt',
+  cheer: 'Bits (Twitch)',
+  raid: 'Raid (Twitch)',
+  kicks: 'Kicks (Kick)',
+};
+/** Auf welchen Plattformen es das Ereignis gibt */
+export const STREAM_EVENT_PLATFORMS: Record<StreamEventKind, readonly StreamPlatformId[]> = {
+  follow: ['twitch', 'kick'],
+  sub: ['twitch', 'kick'],
+  resub: ['twitch', 'kick'],
+  giftsub: ['twitch', 'kick'],
+  cheer: ['twitch'],
+  raid: ['twitch'],
+  kicks: ['kick'],
+};
+
+const eventBase = (message: string, points: number, min = 1) => ({
+  enabled: z.boolean().default(true),
+  message: z.string().trim().min(1).max(500).default(message),
+  /** Punkte für die Person (nur wenn Punkte an sind); bei Geschenk-Abos je Abo */
+  points: z.number().int().min(0).max(1_000_000).default(points),
+  /** Ab wie vielen Bits/Zuschauern/Kicks/Abos (1 = immer) */
+  min: z.number().int().min(1).max(1_000_000).default(min),
+});
+
+export const streamEventsSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    follow: z.object(eventBase('💜 Danke fürs Folgen, {user}!', 0)).prefault({}),
+    sub: z.object(eventBase('🎉 {user} hat abonniert – danke und willkommen!', 100)).prefault({}),
+    resub: z.object(eventBase('🎉 {user} ist seit {months} Monaten dabei – danke!', 100)).prefault({}),
+    giftsub: z.object(eventBase('🎁 {user} verschenkt {amount} Abo(s) – vielen Dank!', 50)).prefault({}),
+    cheer: z.object(eventBase('💎 {user} schickt {amount} Bits – danke!', 0)).prefault({}),
+    raid: z.object(eventBase('🚀 {user} raidet mit {amount} Leuten – herzlich willkommen!', 0)).prefault({}),
+    kicks: z.object(eventBase('💚 {user} schickt {amount} Kicks – danke!', 0)).prefault({}),
+  })
+  .prefault({});
+export type StreamEvents = z.infer<typeof streamEventsSchema>;
+
+/** Ein Ereignis in gemeinsamer Form (Twitch und Kick) */
+export interface StreamEvent {
+  platform: StreamPlatformId;
+  channelId: string;
+  kind: StreamEventKind;
+  /** Wer es ausgelöst hat (leer bei anonymen Geschenken) */
+  userId: string;
+  login: string;
+  displayName: string;
+  /** Bits, Zuschauer, Kicks, Anzahl Geschenk-Abos oder Monate (je nach Art) */
+  amount: number;
+  months: number;
+  tier: string;
+  recipient?: string;
+}
+
+/** Redis: letzte Ereignisse fürs Dashboard */
+export const streamerEventLogKey = (guildId: string) => `moin:streamer:events:${guildId}`;
+export interface StreamEventLogEntry {
+  at: string;
+  platform: StreamPlatformId;
+  kind: StreamEventKind;
+  user: string;
+  amount: number;
+  /** Was Julia geschrieben hat (leer = nichts) */
+  reply: string;
+  test?: boolean;
+}
+
+/** Platzhalter nur für Ereignisse */
+export const STREAM_EVENT_PLACEHOLDERS: readonly { token: string; help: string }[] = [
+  { token: '{user}', help: 'wer es ausgelöst hat' },
+  { token: '{amount}', help: 'Bits, Raid-Zuschauer, Kicks oder Anzahl Geschenk-Abos' },
+  { token: '{months}', help: 'Monate (bei Abos)' },
+  { token: '{tier}', help: 'Abo-Stufe (1, 2, 3 oder Prime)' },
+  { token: '{recipient}', help: 'wer ein einzelnes Abo geschenkt bekommt' },
+];
+
+/** Ereignis-Platzhalter ersetzen; der Rest läuft danach über fillStreamPlaceholders */
+export function fillEventPlaceholders(template: string, e: Pick<StreamEvent, 'amount' | 'months' | 'tier' | 'recipient'>): string {
+  const values: Record<string, string> = {
+    amount: e.amount.toLocaleString('de-DE'),
+    months: String(e.months),
+    tier: e.tier,
+    recipient: e.recipient ?? '',
+  };
+  // Matches: "{amount}", "{Months}" · Rejects: "{amountx}", "{count:a}" – https://regex101.com/?regex=%5C%7B(amount%7Cmonths%7Ctier%7Crecipient)%5C%7D&flags=gi
+  return template.replace(/\{(amount|months|tier|recipient)\}/gi, (_m, key: string) => values[key.toLowerCase()] ?? '');
+}
+
 export const streamerConfigSchema = z.object({
   /** Zeichen vor Befehlen im Chat, z. B. „!“ */
   prefix: z.string().trim().min(1).max(3).default('!'),
@@ -267,6 +365,7 @@ export const streamerConfigSchema = z.object({
   moderation: streamModerationSchema,
   points: streamPointsSchema,
   games: streamGamesSchema,
+  events: streamEventsSchema,
   commands: z.array(streamCommandSchema).max(300).default([]),
   timers: z.array(streamTimerSchema).max(30).default([]),
 });
@@ -292,6 +391,8 @@ export interface StreamChatMessage {
   isMod: boolean;
   isVip: boolean;
   isSub: boolean;
+  /** Twitch: Bits in dieser Nachricht (Cheer) */
+  bits?: number;
 }
 
 /** „!befehl arg1 arg2“ → { name: 'befehl', args: [...] }; null, wenn es kein Befehl ist */

@@ -6,6 +6,9 @@ import { loadStreamAccounts } from '@moin/db';
 import {
   parseStreamerConfig,
   STREAM_BUILTIN_NAMES,
+  STREAM_EVENT_KINDS,
+  STREAM_EVENT_PLATFORMS,
+  type StreamEventKind,
   STREAM_MOD_ACTIONS,
   STREAM_MOD_EXEMPT,
   STREAM_MOD_FILTERS,
@@ -225,6 +228,38 @@ export async function saveStreamModeration(guildId: string, form: FormData): Pro
     ...filters,
   };
   return savePart(guildId, session.userId, { moderation } as unknown as Partial<StreamerConfig>);
+}
+
+// ── S6: Ereignisse ───────────────────────────────────────────────────────────
+
+export async function saveStreamEvents(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins dürfen Events einstellen.' };
+  const current = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config).events;
+  const kinds = Object.fromEntries(
+    STREAM_EVENT_KINDS.map((k) => [
+      k,
+      {
+        enabled: formBool(form, `${k}.enabled`),
+        message: formString(form, `${k}.message`) ?? current[k].message,
+        points: num(form, `${k}.points`, current[k].points),
+        min: num(form, `${k}.min`, current[k].min),
+      },
+    ]),
+  );
+  return savePart(guildId, session.userId, { events: { enabled: formBool(form, 'enabled'), ...kinds } } as unknown as Partial<StreamerConfig>);
+}
+
+/** Beispiel-Ereignis durchspielen lassen (Julia schreibt wirklich in den Chat) */
+export async function sendStreamEventTest(guildId: string, kind: StreamEventKind, platform: StreamPlatformId): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  if (!STREAM_EVENT_KINDS.includes(kind) || !STREAM_EVENT_PLATFORMS[kind].includes(platform)) return { ok: false, message: 'Gibt es auf dieser Plattform nicht.' };
+  const config = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config).events;
+  if (!config.enabled || !config[kind].enabled) return { ok: false, message: 'Erst einschalten und speichern.' };
+  const sent = await sendModuleAction(guildId, 'streamer', `event:${kind}:${platform}`, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/events`);
+  return sent ? { ok: true, message: 'Geschickt – schau in deinen Chat.' } : { ok: false, message: 'Der Bot ist gerade nicht erreichbar.' };
 }
 
 // ── S5: Punkte, Spiele, Giveaways ────────────────────────────────────────────

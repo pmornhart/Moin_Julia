@@ -103,11 +103,11 @@ export default async function GuildLayout({
               <NavLink href={`${sb}/giveaways`} icon="🎁">
                 Giveaways
               </NavLink>
-            </NavGroup>
-            <NavGroup title="Kommt noch">
-              <NavLink href="#" icon="🎉" soon>
+              <NavLink href={`${sb}/events`} icon="🎉" state={streamer.events.enabled ? 'on' : 'off'}>
                 Events
               </NavLink>
+            </NavGroup>
+            <NavGroup title="Kommt noch">
               <NavLink href="#" icon="🎵" soon>
                 Spotify
               </NavLink>

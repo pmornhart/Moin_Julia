@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.76.0',
+    date: '2026-12-07',
+    title: 'Chatbot: Events im Chat',
+    changes: [
+      { type: 'neu', text: 'Julia bedankt sich im Chat für Follows, Abos, Verlängerungen, Geschenk-Abos, Bits, Raids (Twitch) und Kicks (Kick) – Nachrichten frei wählbar, mit Schwellen und Punkte-Belohnung', link: 'g:streamer/events' },
+      { type: 'neu', text: 'Test-Knopf je Event und Verlauf der letzten 50 Events im Dashboard', link: 'g:streamer/events' },
+      { type: 'besser', text: 'Ent- und Wieder-Folgen wird nur einmal am Tag bedankt; Sammel-Geschenke zählen als ein Event' },
+    ],
+  },
+  {
     version: '0.75.0',
     date: '2026-12-07',
     title: 'Chatbot: Punkte, Chat-Spiele und Giveaways',

@@ -1539,6 +1539,25 @@ check(true, 'API-Limit wieder entfernt');
   await page.getByText('Beendet.').waitFor();
   await page.reload();
   check(await page.getByRole('button', { name: 'Giveaway starten' }).isVisible(), 'Streamer: Giveaway beendet, neues startbar');
+  // S6 Events: Nachricht speichern, Test erst nach dem Einschalten, Raid-Schwelle
+  await page.goto(`${overview}/streamer/events`);
+  await page.getByRole('button', { name: 'Test auf Twitch' }).first().click();
+  await page.getByText('Erst einschalten und speichern.').waitFor();
+  check(true, 'Streamer: Event-Test ausgeschaltet abgelehnt');
+  await page.locator('#enabled').check({ force: true });
+  await page.locator('textarea[name="follow.message"]').fill('Danke {user}, schön dass du da bist!');
+  await page.locator('input[name="raid.min"]').fill('5');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.reload();
+  check((await page.locator('textarea[name="follow.message"]').inputValue()) === 'Danke {user}, schön dass du da bist!' && (await page.locator('input[name="raid.min"]').inputValue()) === '5', 'Streamer: Event-Nachricht und Raid-Schwelle gespeichert');
+  check((await page.getByRole('button', { name: 'Test auf Kick' }).count()) === 5 && (await page.getByRole('button', { name: 'Test auf Twitch' }).count()) === 6, 'Streamer: Test-Knöpfe nur auf passenden Plattformen');
+  await page.getByRole('button', { name: 'Test auf Twitch' }).first().click();
+  await page.getByText(/Geschickt|nicht erreichbar/).first().waitFor();
+  check(true, 'Streamer: Event-Test lässt sich auslösen');
+  await page.locator('#enabled').uncheck({ force: true });
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
   // Aufräumen
   await page.goto(`${overview}/streamer/punkte`);
   await page.locator('#points\\.enabled').uncheck({ force: true });

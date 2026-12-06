@@ -107,3 +107,22 @@ describe('Streamer-Punkte und Spiele: Einstellungen', () => {
     expect(STREAM_BUILTIN_NAMES).toEqual(expect.arrayContaining(['gamble', 'giveaway', 'top']));
   });
 });
+
+import { fillEventPlaceholders, STREAM_EVENT_KINDS, STREAM_EVENT_PLATFORMS } from './streamer.js';
+
+describe('Streamer-Events: Einstellungen', () => {
+  it('sind aus, aber jedes Ereignis hat eine Nachricht', () => {
+    const { events } = parseStreamerConfig({});
+    expect(events.enabled).toBe(false);
+    expect(STREAM_EVENT_KINDS.every((k) => events[k].message.length > 0 && events[k].min >= 1)).toBe(true);
+  });
+
+  it('jedes Ereignis gibt es auf mindestens einer Plattform', () => {
+    expect(STREAM_EVENT_KINDS.every((k) => STREAM_EVENT_PLATFORMS[k].length > 0)).toBe(true);
+  });
+
+  it('füllt nur die Ereignis-Platzhalter, der Rest bleibt', () => {
+    const text = fillEventPlaceholders('{user}: {amount} · {Months} · {tier} · {recipient} · {uptime}', { amount: 1500, months: 3, tier: 'Prime', recipient: 'Bob' });
+    expect(text).toBe('{user}: 1.500 · 3 · Prime · Bob · {uptime}');
+  });
+});
