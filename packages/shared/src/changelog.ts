@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.74.0',
+    date: '2026-12-06',
+    title: 'Zwei Modi: Discord und Chatbot',
+    changes: [
+      { type: 'neu', text: 'Oben in der Seitenleiste umschalten zwischen 🤖 Discord und 🎮 Chatbot – wie zwei Apps in einer, jede mit eigenem Menü', link: 'g:streamer' },
+      { type: 'besser', text: 'Der Streamer-Modus ist aus „Community“ in den Chatbot-Modus umgezogen; Befehle, Timer, Moderation und Zitate stehen dort direkt im Menü' },
+    ],
+  },
+  {
     version: '0.73.0',
     date: '2026-12-06',
     title: 'Streamer-Modus: Chat-Moderation',

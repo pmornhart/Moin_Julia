@@ -1,11 +1,9 @@
 import { parseStreamerConfig } from '@moin/shared';
 import { ModuleHeader } from '@/components/ModuleHeader';
-import { ModuleTabs } from '@/components/ModuleTabs';
 import { StreamQuotesList } from '@/components/StreamerEditors';
 import { requireGuildAccess } from '@/lib/access';
 import { db } from '@/lib/db';
 import { getModuleRow } from '@/lib/modules';
-import { streamerTabs } from '@/lib/tabs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Streamer-Modus – Zitate & Zähler' };
@@ -22,7 +20,7 @@ export default async function StreamQuotesPage({ params }: { params: Promise<{ g
   return (
     <>
       <ModuleHeader guildId={guildId} meta={row.meta} enabled={row.enabled} canEdit={canEdit} />
-      <ModuleTabs active="quotes" tabs={streamerTabs(guildId, { commands: config.commands.length, timers: config.timers.length, quotes: quotes.length })} />
+      <h2 className="mb-4 font-display text-xl font-semibold">Zitate & Zähler</h2>
       <StreamQuotesList
         guildId={guildId}
         canEdit={canEdit}

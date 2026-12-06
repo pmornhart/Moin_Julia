@@ -22,6 +22,7 @@ const TILE: Record<ModuleCategory, string> = {
   verwaltung: 'from-[#2b3b85] to-[#1a2560]',
   community: 'from-[#16b9a0] to-[#2f8bff]',
   ki: 'from-[#ffa062] to-[#ee3f82]',
+  chatbot: 'from-[#9146ff] to-[#53fc18]',
 };
 
 type Filter = 'alle' | 'aktiv' | ModuleCategory;

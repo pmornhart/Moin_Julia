@@ -4,7 +4,8 @@ import type { BaseLocale } from './i18n.js';
 export type ModuleStatus = 'available' | 'planned';
 
 /** Wie bei GalaxyBot: Verwaltung (Admin-Werkzeuge) und Community, dazu Julia */
-export type ModuleCategory = 'verwaltung' | 'community' | 'ki';
+/** chatbot = eigener Modus (Twitch/Kick), erscheint nicht im Discord-Menü */
+export type ModuleCategory = 'verwaltung' | 'community' | 'ki' | 'chatbot';
 
 export interface ModuleMeta {
   id: string;
@@ -153,7 +154,7 @@ export const MODULES: readonly ModuleMeta[] = [
     id: 'streamer',
     order: 7.5,
     icon: '🎮',
-    category: 'community',
+    category: 'chatbot',
     status: 'available',
     defaultEnabled: false,
     hasSettings: true,
@@ -258,4 +259,5 @@ export const CATEGORY_LABELS: Record<ModuleCategory, Record<BaseLocale, string>>
   verwaltung: { de: 'Verwaltung', en: 'Admin' },
   community: { de: 'Community', en: 'Community' },
   ki: { de: 'Julia KI', en: 'Julia AI' },
+  chatbot: { de: 'Chatbot', en: 'Chatbot' },
 };

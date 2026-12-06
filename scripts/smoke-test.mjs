@@ -1482,6 +1482,16 @@ check(true, 'API-Limit wieder entfernt');
     await page.getByRole('button', { name: 'Speichern' }).click();
     await page.getByText('Gespeichert').first().waitFor();
   }
+  // Zwei Modi (Wunsch 06.12.): Umschalter Discord ↔ Chatbot, jeder Modus mit eigenem Menü
+  await page.goto(overview);
+  const modes = page.getByRole('group', { name: 'Modus wechseln' });
+  await modes.getByRole('link', { name: /Chatbot/ }).click();
+  await page.waitForURL(/\/streamer$/);
+  const chatNav = page.getByRole('navigation', { name: 'Chatbot-Navigation' });
+  check((await chatNav.getByRole('link', { name: /Moderation/ }).count()) === 1 && (await page.getByRole('navigation', { name: 'Server-Navigation' }).count()) === 0, 'Modi: Chatbot zeigt nur sein Menü');
+  await modes.getByRole('link', { name: /Discord/ }).click();
+  await page.waitForURL(new RegExp(`${overview.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  check((await page.getByRole('navigation', { name: 'Chatbot-Navigation' }).count()) === 0 && (await page.getByRole('navigation', { name: 'Server-Navigation' }).getByRole('link', { name: /Streamer/ }).count()) === 0, 'Modi: Discord-Menü ohne Streamer-Modus');
   // S4 Moderation: Wortliste und erlaubte Seiten (Domains werden bereinigt, Unsinn abgelehnt)
   await page.goto(`${overview}/streamer/moderation`);
   const allowBefore = await page.locator('textarea[name="links.allow"]').inputValue();

@@ -180,4 +180,4 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [ ] S8 Overlays für OBS
   - [ ] S9 BotRix-Import (über Philips PC)
   - [ ] S10 Julia im Stream-Chat, Gesamttest
-- [ ] **Zwei getrennte Modi (Wunsch Philip, 06.12.):** Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus. Geplant direkt nach S10 (vor dem Gesamttest), wenn nicht „dringend“.
+- [x] **Zwei getrennte Modi (Wunsch Philip, 06.12., auf Wunsch vorgezogen):** → **0.74.0**, siehe [92-zwei-modi.md](docs/bauprotokoll/92-zwei-modi.md). Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus.

@@ -16,7 +16,7 @@ export default async function GuildOverview({ params }: { params: Promise<{ guil
   const enabledOf = (m: ModuleMeta) => m.status === 'available' && (stored.find((s) => s.moduleId === m.id)?.enabled ?? m.defaultEnabled);
 
   // Owner-Bereich sehen nur Owner – Admins erfahren nicht einmal, dass es ihn gibt
-  const modules = [...MODULES].filter((m) => !m.ownerOnly || level === 'owner').sort((a, b) => a.order - b.order);
+  const modules = [...MODULES].filter((m) => m.category !== 'chatbot' && (!m.ownerOnly || level === 'owner')).sort((a, b) => a.order - b.order);
   const available = modules.filter((m) => m.status === 'available');
   const activeCount = available.filter(enabledOf).length;
   const progress = Math.round((available.length / modules.length) * 100);

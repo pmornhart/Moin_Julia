@@ -73,14 +73,3 @@ export function statsTabs(guildId: string) {
     { key: 'channels', label: 'Statistik-Kanäle', href: `/g/${guildId}/statistiken/kanaele` },
   ];
 }
-
-/** Reiter des Streamer-Modus */
-export function streamerTabs(guildId: string, counts: { commands: number; timers: number; quotes: number }) {
-  return [
-    { key: 'connect', label: 'Verbindung', href: `/g/${guildId}/streamer` },
-    { key: 'commands', label: `Befehle (${counts.commands})`, href: `/g/${guildId}/streamer/befehle` },
-    { key: 'timers', label: `Timer (${counts.timers})`, href: `/g/${guildId}/streamer/timer` },
-    { key: 'moderation', label: 'Moderation', href: `/g/${guildId}/streamer/moderation` },
-    { key: 'quotes', label: `Zitate & Zähler (${counts.quotes})`, href: `/g/${guildId}/streamer/zitate` },
-  ];
-}
