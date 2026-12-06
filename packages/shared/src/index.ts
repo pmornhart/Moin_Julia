@@ -16,6 +16,7 @@ export * from './config/forms.js';
 export * from './config/tickets.js';
 export * from './config/team.js';
 export * from './config/alerts.js';
+export * from './config/streamer.js';
 export * from './config/level.js';
 export * from './config/community.js';
 export * from './config/julia.js';

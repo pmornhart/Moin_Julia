@@ -169,4 +169,14 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
 - [x] **Bestätigung Philip (19.10.):** Der 🍼-Knopf „Für Dummies“ bleibt so (Knopf oben rechts wie in 0.70.2).
 - [x] **Pakete aktualisieren (Issue #1, 19.10.):** → **0.70.3**: @anthropic-ai/sdk 0.135.0, next 16.4.2, react/react-dom 19.3.1, Prisma (client, adapter-pg, CLI) 7.10.1, playwright 1.64.1, vitest 5.0.5; opusscript bleibt 0.0.8 (prism-media 1.3.5 verlangt weiterhin ^0.0.8). Tests: Unit 555 (shared 233, bot 315, db 7), Klick 277/277, Seiten 44 × 2.
 - [x] **Pakete aktualisieren, Runde 2 (Issue #1, 06.12.):** → **0.70.4**: @anthropic-ai/sdk 1.x (Lockfile 1.17.0; sendet jetzt API-Version 2026-10-21, Lizenz Apache-2.0; Code brauchte keine Änderung), next 16.4.6 (16.4.3 aus dem Issue hat eine bekannte Sicherheitslücke), @napi-rs/canvas 1.0.13; opusscript bleibt 0.0.8. Tests: Unit 555, Klick 277/277, Seiten 44 × 2.
-- [ ] **Streamer-Modus für Julia (Wunsch Philip, 06.12.):** Twitch- und Kick-Chat-Funktionen nach Vorbild von BotRix (möglichst alle Funktionen), Import der eigenen BotRix-Einstellungen, Spotify-Verbindung (z. B. Songwünsche/„Was läuft gerade“) und Overlays für OBS. Plan und Philips Antworten (eigener Bot-Account, BotRix-Import über seinen PC, Spotify komplett, nur Twitch + Kick): [docs/streamer-modus.md](docs/streamer-modus.md). Bausteine S1–S10, Ziel 0.71.0.
+- [ ] **Streamer-Modus für Julia (Wunsch Philip, 06.12.):** Twitch- und Kick-Chat-Funktionen nach Vorbild von BotRix (möglichst alle Funktionen), Import der eigenen BotRix-Einstellungen, Spotify-Verbindung (z. B. Songwünsche/„Was läuft gerade“) und Overlays für OBS. Plan und Philips Antworten (eigener Bot-Account, BotRix-Import über seinen PC, Spotify komplett, nur Twitch + Kick): [docs/streamer-modus.md](docs/streamer-modus.md). Bausteine S1–S10.
+  - [x] S1 Planung (06.12.)
+  - [x] S2 Chat-Verbindung Twitch + Kick → **0.71.0**, siehe [89-streamer-chat.md](docs/bauprotokoll/89-streamer-chat.md)
+  - [ ] S3 Befehle, Timer, Platzhalter
+  - [ ] S4 Chat-Moderation
+  - [ ] S5 Punkte, Chat-Spiele, Giveaways
+  - [ ] S6 Events im Chat
+  - [ ] S7 Spotify
+  - [ ] S8 Overlays für OBS
+  - [ ] S9 BotRix-Import (über Philips PC)
+  - [ ] S10 Julia im Stream-Chat, Gesamttest

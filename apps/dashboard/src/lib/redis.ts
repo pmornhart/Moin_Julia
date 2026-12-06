@@ -28,6 +28,16 @@ export async function publishConfig(event: ConfigEvent): Promise<boolean> {
   }
 }
 
+/** Nachricht auf einem beliebigen Redis-Kanal veröffentlichen (z. B. Kick-Webhooks an den Bot) */
+export async function publishRaw(channel: string, message: string): Promise<boolean> {
+  try {
+    await redis().publish(channel, message);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getBotHeartbeat(): Promise<BotHeartbeat | null> {
   try {
     const raw = await redis().get(BOT_HEARTBEAT_KEY);

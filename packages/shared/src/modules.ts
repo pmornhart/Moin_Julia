@@ -150,6 +150,20 @@ export const MODULES: readonly ModuleMeta[] = [
     },
   },
   {
+    id: 'streamer',
+    order: 7.5,
+    icon: '🎮',
+    category: 'community',
+    status: 'available',
+    defaultEnabled: false,
+    hasSettings: true,
+    name: { de: 'Streamer-Modus', en: 'Streamer mode' },
+    description: {
+      de: 'Julia als Chat-Bot für Twitch und Kick: eigener Bot-Account, Befehle, Moderation, Punkte, Spotify und Overlays für OBS.',
+      en: 'Julia as a chat bot for Twitch and Kick: own bot account, commands, moderation, points, Spotify and overlays for OBS.',
+    },
+  },
+  {
     id: 'level',
     order: 8,
     icon: '⭐',

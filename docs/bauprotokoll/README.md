@@ -106,3 +106,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | 🍼-Knopf zurück 0.70.2 | 17.10.2026 | „Für Dummies“ wieder als Knopf oben rechts (Wunsch Philip) | – | [87-ansicht-statt-dummies-knopf.md](87-ansicht-statt-dummies-knopf.md) |
 | Pakete 0.70.3 | 19.10.2026 | Claude-SDK 0.135, Next.js 16.4.2, React 19.3.1, Prisma 7.10.1, Playwright 1.64.1, vitest 5.0.5; opusscript bleibt 0.0.8 (Issue #1) | – | – |
 | Pakete 0.70.4 | 06.12.2026 | Claude-SDK 1.x (API 2026-10-21), Next.js 16.4.6, @napi-rs/canvas 1.0.13; opusscript bleibt 0.0.8 (Issue #1) | – | – |
+| Streamer-Modus S2 0.71.0 | 06.12.2026 | 🎮 Julia im Twitch- und Kick-Chat: eigener Bot-Account, Verbinden per OAuth, !ping, Test-Nachricht | [Bild](img/89-streamer.png) | [89-streamer-chat.md](89-streamer-chat.md) |

@@ -592,3 +592,26 @@ model InstanceUsage {
   warnedPercent Int      @default(0)
   updatedAt     DateTime @updatedAt
 }
+
+/// Streamer-Modus: verbundener Twitch-/Kick-Account eines Servers.
+/// role = "bot" (Julias eigener Chat-Account) oder "broadcaster" (der Kanal des Streamers).
+/// Tokens sind verschlüsselt (encryptSecret), ins Dashboard kommen sie nie.
+model StreamAccount {
+  id             String    @id @default(cuid())
+  guildId        String
+  platform       String
+  role           String
+  platformUserId String
+  login          String
+  displayName    String
+  accessToken    String
+  refreshToken   String?
+  expiresAt      DateTime?
+  scopes         String[]
+  connectedBy    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([guildId, platform, role])
+  @@index([platform, platformUserId])
+}

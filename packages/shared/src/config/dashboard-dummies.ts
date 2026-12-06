@@ -9,6 +9,7 @@ export const MODULE_DUMMIES: Record<string, { name: string; description: string 
   moderation: { name: 'Schiedsrichter', description: 'Frech? Gelbe Karte! 🟨 Ganz frech? Rote Karte! 🟥' },
   schutz: { name: 'Türsteher', description: 'Böse Leute? Bleiben draußen! 💪🚫' },
   willkommen: { name: 'Hallo sagen', description: 'Neue Leute da? Bot ruft „Hallooo!“ 🎉👋' },
+  streamer: { name: 'Streamen', description: 'Du bist live? Julia quatscht im Chat mit! 🎮💬' },
   tempvoice: { name: 'Quatsch-Zimmer', description: 'Bau dir ein Zimmer zum Reden. Tür zu geht auch! 🚪🔑' },
   tickets: { name: 'Hilfe-Schalter', description: 'Aua? Hilfe? Klingeln! 🛎️ Dann kommt wer. 🙋' },
   team: { name: 'Mitmachen', description: 'Du willst helfen? Hier Hand heben! 🙋📝' },

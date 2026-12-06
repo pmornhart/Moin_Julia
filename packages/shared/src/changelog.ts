@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.71.0',
+    date: '2026-12-06',
+    title: 'Streamer-Modus: Julia im Twitch- und Kick-Chat',
+    changes: [
+      {
+        type: 'neu',
+        text: 'Neues Modul 🎮 Streamer-Modus: Bot-Account und deinen Kanal für Twitch und Kick verbinden, Julia sitzt im Chat und antwortet auf !ping, Test-Nachricht aus dem Dashboard',
+      },
+    ],
+  },
+  {
     version: '0.70.4',
     date: '2026-12-06',
     title: 'Pakete aktualisiert',
