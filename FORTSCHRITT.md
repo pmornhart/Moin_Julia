@@ -172,7 +172,7 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
 - [ ] **Streamer-Modus für Julia (Wunsch Philip, 06.12.):** Twitch- und Kick-Chat-Funktionen nach Vorbild von BotRix (möglichst alle Funktionen), Import der eigenen BotRix-Einstellungen, Spotify-Verbindung (z. B. Songwünsche/„Was läuft gerade“) und Overlays für OBS. Plan und Philips Antworten (eigener Bot-Account, BotRix-Import über seinen PC, Spotify komplett, nur Twitch + Kick): [docs/streamer-modus.md](docs/streamer-modus.md). Bausteine S1–S10.
   - [x] S1 Planung (06.12.)
   - [x] S2 Chat-Verbindung Twitch + Kick → **0.71.0**, siehe [89-streamer-chat.md](docs/bauprotokoll/89-streamer-chat.md)
-  - [ ] S3 Befehle, Timer, Platzhalter
+  - [x] S3 Befehle, Timer, Platzhalter, Zitate, Zähler → **0.72.0**, siehe [90-streamer-befehle.md](docs/bauprotokoll/90-streamer-befehle.md)
   - [ ] S4 Chat-Moderation
   - [ ] S5 Punkte, Chat-Spiele, Giveaways
   - [ ] S6 Events im Chat

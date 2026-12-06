@@ -16,15 +16,15 @@ Wunsch von Philip (06.12.2026): Julia bekommt einen Streamer-Modus für **Twitch
 | Nr. | Baustein | Inhalt |
 |---|---|---|
 | S1 | Planung | BotRix ansehen, Fragen, dieser Plan |
-| S2 | Chat-Verbindung | Twitch (EventSub/IRC) und Kick (offizielle Public API: Senden `POST api.kick.com/public/v1/chat`, Empfangen per Webhook `chat.message.sent`, OAuth 2.1 mit PKCE über `id.kick.com`) |
-| S3 | Befehle, Timer, Platzhalter | eigene `!befehle` mit Platzhaltern, Timer-Nachrichten, Zähler, Zitate |
+| S2 | Chat-Verbindung | Twitch (EventSub/IRC) und Kick (offizielle Public API: Senden `POST api.kick.com/public/v1/chat`, Empfangen per Webhook `chat.message.sent`, OAuth 2.1 mit PKCE über `id.kick.com`) ✅ 0.71.0 |
+| S3 | Befehle, Timer, Platzhalter | eigene `!befehle` mit Platzhaltern, Timer-Nachrichten, Zähler, Zitate ✅ 0.72.0 |
 | S4 | Chat-Moderation | Spam-, Link-, Caps-, Wortfilter, Timeouts, `!permit` |
 | S5 | Punkte, Spiele, Giveaways | Treuepunkte fürs Zuschauen, Gamble/Slots/Duell, Verlosungen |
 | S6 | Events im Chat | Danke für Follows, Subs, Raids, Geschenke |
 | S7 | Spotify | siehe Entscheidungen |
 | S8 | Overlays | Browser-Quellen für OBS: Alerts, Chat, „Läuft gerade“, Ziele, Giveaway |
 | S9 | BotRix-Import | Daten über Philips PC auslesen, Import ins Dashboard |
-| S10 | Julia im Stream-Chat, Gesamttest | Julia antwortet im Chat, alles testen → 0.71.0 |
+| S10 | Julia im Stream-Chat, Gesamttest | Julia antwortet im Chat, alles testen |
 
 ## Was wir über BotRix wissen
 

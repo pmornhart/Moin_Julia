@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseStreamerConfig } from '@moin/shared';
-import { builtinReply, fromKick, fromTwitch, needsRefresh } from './logic.js';
+import { fromKick, fromTwitch, needsRefresh } from './logic.js';
 
 vi.mock('@moin/db', () => ({ updateStreamTokens: vi.fn(async () => undefined), loadGuildSecrets: vi.fn(), loadSettings: vi.fn() }));
 const { kickSend, twitchSend, withToken, StreamAuthError, kickEnsureSubscriptions } = await import('./api.js');
@@ -41,13 +41,6 @@ describe('Streamer-Modus: Nachrichten', () => {
     expect(fromKick(body)).toMatchObject({ platform: 'kick', channelId: '5', userId: '5', login: 'philip', isBroadcaster: true, isMod: true });
     expect(fromKick({ foo: 1 })).toBeNull();
     expect(fromKick(null)).toBeNull();
-  });
-  it('!ping antwortet nur, wenn an', () => {
-    const msg = fromTwitch({ broadcaster_user_id: '1', chatter_user_id: '7', chatter_user_login: 'max', chatter_user_name: 'Max', message_id: 'm', message: { text: '!PING' } });
-    expect(builtinReply(msg, parseStreamerConfig({}))).toBe('🏓 Pong, @Max!');
-    expect(builtinReply(msg, parseStreamerConfig({ builtins: { ping: false } }))).toBeNull();
-    expect(builtinReply({ ...msg, text: 'hallo' }, parseStreamerConfig({}))).toBeNull();
-    expect(builtinReply(msg, parseStreamerConfig({ prefix: '?' }))).toBeNull();
   });
   it('Token-Erneuerung kurz vor Ablauf', () => {
     expect(needsRefresh(null)).toBe(false);

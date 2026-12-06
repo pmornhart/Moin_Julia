@@ -134,3 +134,30 @@ export async function kickEnsureSubscriptions(prisma: PrismaClient, broadcaster:
   );
   if (!res.ok) throw new Error(`Kick-Abo fehlgeschlagen (HTTP ${res.status})`);
 }
+
+export interface StreamInfo {
+  title: string;
+  game: string;
+  startedAt: string | null;
+  viewers: number | null;
+}
+
+/** Läuft der Stream gerade? (null = offline) – Twitch mit dem Token des Bots */
+export async function twitchStreamInfo(prisma: PrismaClient, bot: LoadedStreamAccount, creds: AppCreds, broadcasterId: string, f: Fetch = fetch): Promise<StreamInfo | null> {
+  const res = await withToken(prisma, bot, creds, (token) => f(`${TWITCH_API}/streams?user_id=${encodeURIComponent(broadcasterId)}`, { headers: { 'client-id': creds.clientId, authorization: `Bearer ${token}` } }), f);
+  if (!res.ok) throw new Error(`Twitch antwortet mit HTTP ${res.status}`);
+  const { data } = (await res.json()) as { data: { title: string; game_name: string; started_at: string; viewer_count: number; type: string }[] };
+  const s = data[0];
+  if (!s || (s.type && s.type !== 'live')) return null;
+  return { title: s.title, game: s.game_name, startedAt: s.started_at, viewers: s.viewer_count };
+}
+
+/** Kick: Kanal des Streamers (mit seinem Token) */
+export async function kickStreamInfo(prisma: PrismaClient, broadcaster: LoadedStreamAccount, creds: AppCreds, f: Fetch = fetch): Promise<StreamInfo | null> {
+  const res = await withToken(prisma, broadcaster, creds, (token) => f(`${KICK_API}/channels?broadcaster_user_id=${encodeURIComponent(broadcaster.platformUserId)}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }), f);
+  if (!res.ok) throw new Error(`Kick antwortet mit HTTP ${res.status}`);
+  const { data } = (await res.json()) as { data: { stream_title?: string; category?: { name?: string }; stream?: { is_live?: boolean; start_time?: string; viewer_count?: number } }[] };
+  const c = data[0];
+  if (!c?.stream?.is_live) return null;
+  return { title: c.stream_title ?? '', game: c.category?.name ?? '', startedAt: c.stream.start_time ?? null, viewers: c.stream.viewer_count ?? null };
+}

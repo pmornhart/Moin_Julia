@@ -615,3 +615,26 @@ model StreamAccount {
   @@unique([guildId, platform, role])
   @@index([platform, platformUserId])
 }
+
+/// Streamer-Modus: Zähler für {count:name} (z. B. Tode, Siege)
+model StreamCounter {
+  guildId   String
+  name      String
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([guildId, name])
+}
+
+/// Streamer-Modus: Zitate (!quote, !addquote), Nummer pro Server fortlaufend
+model StreamQuote {
+  id        String   @id @default(cuid())
+  guildId   String
+  number    Int
+  text      String
+  addedBy   String
+  platform  String
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, number])
+}

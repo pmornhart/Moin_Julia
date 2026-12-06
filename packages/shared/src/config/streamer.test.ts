@@ -27,3 +27,58 @@ describe('Streamer-Modus', () => {
     expect(clampChatText('x'.repeat(600))).toHaveLength(500);
   });
 });
+
+import { fillStreamPlaceholders, findStreamCommand, formatUptime, hasStreamPermission, streamCommandSchema } from './streamer.js';
+
+describe('Streamer-Modus: Befehle', () => {
+  const base = { isBroadcaster: false, isMod: false, isVip: false, isSub: false };
+  it('Rechte steigen auf', () => {
+    expect(hasStreamPermission(base, 'everyone')).toBe(true);
+    expect(hasStreamPermission(base, 'sub')).toBe(false);
+    expect(hasStreamPermission({ ...base, isVip: true }, 'sub')).toBe(true);
+    expect(hasStreamPermission({ ...base, isMod: true }, 'vip')).toBe(true);
+    expect(hasStreamPermission({ ...base, isMod: true }, 'broadcaster')).toBe(false);
+    expect(hasStreamPermission({ ...base, isBroadcaster: true }, 'mod')).toBe(true);
+  });
+  it('findet Name und Alias, achtet auf Plattform und An/Aus', () => {
+    const cmds = [
+      streamCommandSchema.parse({ name: 'Discord', aliases: ['dc'], response: 'x' }),
+      streamCommandSchema.parse({ name: 'kickonly', response: 'y', target: 'kick' }),
+      streamCommandSchema.parse({ name: 'aus', response: 'z', enabled: false }),
+    ];
+    expect(findStreamCommand(cmds, 'DC', 'twitch')?.name).toBe('discord');
+    expect(findStreamCommand(cmds, 'kickonly', 'twitch')).toBeNull();
+    expect(findStreamCommand(cmds, 'kickonly', 'kick')?.name).toBe('kickonly');
+    expect(findStreamCommand(cmds, 'aus', 'kick')).toBeNull();
+    expect(() => streamCommandSchema.parse({ name: 'mit leer', response: 'x' })).toThrow();
+    expect(streamCommandSchema.parse({ name: 'grüße', response: 'x' }).name).toBe('grüße');
+  });
+  it('Uptime', () => {
+    const now = Date.parse('2026-12-06T20:00:00Z');
+    expect(formatUptime('2026-12-06T19:55:00Z', now)).toBe('5 Min.');
+    expect(formatUptime('2026-12-06T17:00:00Z', now)).toBe('3 Std.');
+    expect(formatUptime('2026-12-06T17:48:00Z', now)).toBe('2 Std. 12 Min.');
+  });
+  it('Platzhalter', async () => {
+    const ctx = { user: 'Max', args: ['@Lisa', 'zwei'], channel: 'Philip', platform: 'kick' as const, random: () => 0.5, now: new Date('2026-12-06T20:00:00Z') };
+    let counter = 0;
+    const out = await fillStreamPlaceholders('{user} grüßt {touser}: {args} | {2} | {3}| {platform} {channel} | {random:1-10} {pick:a|b|c} | {count:tode} {count:tode} {getcount:tode} | {time} {date} | {unbekannt}', ctx, {
+      count: async (_n, inc) => (inc ? ++counter : counter),
+    });
+    expect(out).toBe('Max grüßt Lisa: @Lisa zwei | zwei | | Kick Philip | 6 b | 1 2 2 | 21:00 6.12.2026 | {unbekannt}');
+  });
+  it('Stream-Infos, offline', async () => {
+    const ctx = { user: 'Max', args: [], channel: 'P', platform: 'twitch' as const, now: new Date('2026-12-06T20:00:00Z') };
+    const calls: number[] = [];
+    const live = await fillStreamPlaceholders('{title} – {game} – {uptime} – {viewers}', ctx, {
+      stream: async () => {
+        calls.push(1);
+        return { title: 'Moin', game: 'Minecraft', startedAt: '2026-12-06T19:00:00Z', viewers: 12 };
+      },
+    });
+    expect(live).toBe('Moin – Minecraft – 1 Std. – 12');
+    expect(calls).toHaveLength(1);
+    expect(await fillStreamPlaceholders('{uptime}', ctx, { stream: async () => null })).toBe('offline');
+    expect(await fillStreamPlaceholders('{touser}', ctx)).toBe('Max');
+  });
+});

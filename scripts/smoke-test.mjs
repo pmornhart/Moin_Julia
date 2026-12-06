@@ -1447,6 +1447,43 @@ await page.getByRole('region', { name: '💸 API-Limit' }).getByRole('button', {
 await page.getByText('Kein API-Limit mehr.').waitFor();
 check(true, 'API-Limit wieder entfernt');
 
+// Streamer-Modus S3 (Wunsch Philip, 06.12.): Befehl und Timer anlegen, bleiben nach Neuladen; Verbindungs-Einstellungen löschen sie nicht
+{
+  await page.goto(`${overview}/streamer/befehle`);
+  await page.getByRole('button', { name: '+ Befehl' }).click();
+  await page.locator('input[name="cmd.0.name"]').fill('!discord');
+  await page.locator('input[name="cmd.0.aliases"]').fill('dc');
+  await page.locator('textarea[name="cmd.0.response"]').fill('Hey {user}, hier ist unser Discord!');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.goto(`${overview}/streamer`);
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.goto(`${overview}/streamer/befehle`);
+  check((await page.locator('input[name="cmd.0.name"]').inputValue()) === 'discord' && (await page.locator('input[name="cmd.0.aliases"]').inputValue()) === 'dc', 'Streamer: Befehl gespeichert (Präfix entfernt), bleibt nach Speichern der Verbindungsseite');
+  await page.getByRole('button', { name: '+ Befehl' }).click();
+  await page.locator('input[name="cmd.0.name"]').fill('ping');
+  await page.locator('textarea[name="cmd.0.response"]').fill('x');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  check(await page.getByText('„ping“ ist ein eingebauter Befehl.').waitFor().then(() => true, () => false), 'Streamer: eingebaute Namen abgelehnt');
+  await page.goto(`${overview}/streamer/timer`);
+  await page.getByRole('button', { name: '+ Timer' }).click();
+  await page.locator('input[name="timer.0.name"]').fill('Discord');
+  await page.locator('textarea[name="timer.0.messages"]').fill('Kommt auf den Discord!\nFolgt mir!');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.reload();
+  check((await page.locator('textarea[name="timer.0.messages"]').inputValue()) === 'Kommt auf den Discord!\nFolgt mir!', 'Streamer: Timer mit zwei Nachrichten gespeichert');
+  check(await page.getByRole('link', { name: 'Befehle (1)' }).isVisible(), 'Streamer: Reiter zählt die Befehle');
+  // Aufräumen, damit der nächste Lauf wieder leer startet
+  for (const path of ['timer', 'befehle']) {
+    await page.goto(`${overview}/streamer/${path}`);
+    while ((await page.getByRole('button', { name: 'Entfernen' }).count()) > 0) await page.getByRole('button', { name: 'Entfernen' }).first().click();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByText('Gespeichert').first().waitFor();
+  }
+}
+
 // Wartungsmodus (Wunsch 13.10.): alle anderen sehen die Wartungsseite, der Instanz-Admin weiter das Dashboard
 {
   await page.goto(`${base}/system`);

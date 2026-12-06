@@ -9,11 +9,15 @@ import {
   type StreamerConfig,
   type StreamerPlatformStatus,
   type StreamerStatus,
+  type StreamCommand,
   type StreamPlatformId,
+  targetMatches,
+  fillStreamPlaceholders,
 } from '@moin/shared';
 import type { BotContext, BotModule } from '../../core/types.js';
-import { appCreds, kickEnsureSubscriptions, kickSend, StreamAuthError, twitchSend, twitchSubscribe, type AppCreds } from './api.js';
-import { builtinReply, fromKick, fromTwitch } from './logic.js';
+import { appCreds, kickEnsureSubscriptions, kickSend, kickStreamInfo, StreamAuthError, twitchSend, twitchStreamInfo, twitchSubscribe, type AppCreds, type StreamInfo } from './api.js';
+import { handleChatCommand, timerDue, type QuoteStore, type TimerState } from './commands.js';
+import { fromKick, fromTwitch } from './logic.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
 /**
@@ -37,12 +41,19 @@ interface GuildConn {
   twitch?: PlatformConn;
   kick?: PlatformConn;
   status: StreamerStatus;
+  cooldowns: Map<string, number>;
+  /** Timer-Zustand je „Timername:Plattform“ */
+  timers: Map<string, TimerState>;
+  streamCache: Map<StreamPlatformId, { at: number; info: StreamInfo | null }>;
 }
+
+const STREAM_CACHE_MS = 60_000;
 
 class StreamerRuntime {
   private readonly guilds = new Map<string, GuildConn>();
   private subscriber: Redis | null = null;
   private statusTimer: NodeJS.Timeout | null = null;
+  private timerLoop: NodeJS.Timeout | null = null;
 
   constructor(private readonly bot: BotContext) {}
 
@@ -57,10 +68,12 @@ class StreamerRuntime {
     this.statusTimer = setInterval(() => {
       for (const guildId of this.guilds.keys()) void this.writeStatus(guildId);
     }, 5 * 60_000);
+    this.timerLoop = setInterval(() => void this.runTimers().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Timer fehlgeschlagen')), 30_000);
   }
 
   async stop(): Promise<void> {
     if (this.statusTimer) clearInterval(this.statusTimer);
+    if (this.timerLoop) clearInterval(this.timerLoop);
     for (const conn of this.guilds.values()) conn.twitch?.socket?.stop();
     this.guilds.clear();
     await this.subscriber?.quit().catch(() => undefined);
@@ -83,7 +96,7 @@ class StreamerRuntime {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {} };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map() };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -159,8 +172,115 @@ class StreamerRuntime {
     if (msg.userId === pc.bot.platformUserId) return; // eigene Nachrichten
     const st = conn.status[msg.platform];
     if (st) st.lastMessageAt = new Date().toISOString();
-    const reply = builtinReply(msg, conn.config);
-    if (reply) await this.send(guildId, msg.platform, reply, msg.messageId);
+    for (const [key, t] of conn.timers) if (key.endsWith(`:${msg.platform}`)) t.linesSince++;
+    const reply = await handleChatCommand(msg, {
+      config: conn.config,
+      channelName: pc.channel.displayName,
+      cooldowns: conn.cooldowns,
+      quotes: this.quotes(guildId, msg.platform),
+      editor: { save: (commands) => this.saveCommands(guildId, commands) },
+      stream: () => this.streamInfo(guildId, msg.platform),
+      count: (name, inc) => this.count(guildId, name, inc),
+    }).catch((error: unknown) => {
+      this.bot.logger.warn({ err: error, guildId }, 'Streamer-Befehl fehlgeschlagen');
+      return null;
+    });
+    if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  private quotes(guildId: string, platform: StreamPlatformId): QuoteStore {
+    const prisma = this.bot.prisma;
+    return {
+      random: async () => {
+        const total = await prisma.streamQuote.count({ where: { guildId } });
+        if (!total) return null;
+        return prisma.streamQuote.findFirst({ where: { guildId }, skip: Math.floor(Math.random() * total), select: { number: true, text: true } });
+      },
+      get: (n) => prisma.streamQuote.findUnique({ where: { guildId_number: { guildId, number: n } }, select: { number: true, text: true } }),
+      add: async (text, by) => {
+        // Nummer fortlaufend; bei gleichzeitigem Speichern einfach nochmal versuchen
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const last = await prisma.streamQuote.findFirst({ where: { guildId }, orderBy: { number: 'desc' }, select: { number: true } });
+          const number = (last?.number ?? 0) + 1;
+          try {
+            await prisma.streamQuote.create({ data: { guildId, number, text, addedBy: by, platform } });
+            return number;
+          } catch {
+            // Nummer schon vergeben
+          }
+        }
+        throw new Error('Zitat konnte nicht gespeichert werden.');
+      },
+      remove: async (n) => (await prisma.streamQuote.deleteMany({ where: { guildId, number: n } })).count > 0,
+    };
+  }
+
+  private async count(guildId: string, name: string, increment: boolean): Promise<number> {
+    const key = name.slice(0, 40);
+    if (!increment) return (await this.bot.prisma.streamCounter.findUnique({ where: { guildId_name: { guildId, name: key } } }))?.value ?? 0;
+    const row = await this.bot.prisma.streamCounter.upsert({ where: { guildId_name: { guildId, name: key } }, create: { guildId, name: key, value: 1 }, update: { value: { increment: 1 } } });
+    return row.value;
+  }
+
+  /** Befehle aus dem Chat (!addcom …) speichern – wie im Dashboard, in den Modul-Einstellungen */
+  private async saveCommands(guildId: string, commands: StreamCommand[]): Promise<void> {
+    const row = await this.bot.prisma.guildModule.findUnique({ where: { guildId_moduleId: { guildId, moduleId: 'streamer' } } });
+    const config = { ...parseStreamerConfig(row?.config), commands };
+    await this.bot.prisma.guildModule.upsert({
+      where: { guildId_moduleId: { guildId, moduleId: 'streamer' } },
+      create: { guildId, moduleId: 'streamer', enabled: true, config, updatedBy: 'chat' },
+      update: { config },
+    });
+    this.bot.modules.invalidate(guildId);
+    const conn = this.guilds.get(guildId);
+    if (conn) conn.config = config;
+  }
+
+  private async streamInfo(guildId: string, platform: StreamPlatformId): Promise<StreamInfo | null> {
+    const conn = this.guilds.get(guildId);
+    const pc = conn?.[platform];
+    if (!conn || !pc) return null;
+    const cached = conn.streamCache.get(platform);
+    if (cached && Date.now() - cached.at < STREAM_CACHE_MS) return cached.info;
+    const info = platform === 'twitch' ? await twitchStreamInfo(this.bot.prisma, pc.bot, pc.creds, pc.channel.platformUserId) : await kickStreamInfo(this.bot.prisma, pc.channel, pc.creds);
+    conn.streamCache.set(platform, { at: Date.now(), info });
+    return info;
+  }
+
+  /** Alle 30 Sekunden: fällige Timer senden (der Reihe nach durch ihre Nachrichten) */
+  private async runTimers(): Promise<void> {
+    const now = Date.now();
+    for (const [guildId, conn] of this.guilds) {
+      for (const timer of conn.config.timers) {
+        if (!timer.enabled) continue;
+        for (const platform of ['twitch', 'kick'] as const) {
+          const pc = conn[platform];
+          if (!pc || !targetMatches(timer.target, platform) || conn.status[platform]?.state !== 'connected') continue;
+          const key = `${timer.name}:${platform}`;
+          let state = conn.timers.get(key);
+          if (!state) {
+            // Erster Lauf: nicht sofort losschreiben, sondern ein Intervall abwarten
+            state = { lastSentAt: now, linesSince: 0, nextMessage: 0 };
+            conn.timers.set(key, state);
+            continue;
+          }
+          if (!timerDue(timer, state, now)) continue;
+          if (timer.onlyLive && !(await this.streamInfo(guildId, platform).catch(() => null))) continue;
+          const template = timer.messages[state.nextMessage % timer.messages.length]!;
+          state.nextMessage = (state.nextMessage + 1) % timer.messages.length;
+          state.lastSentAt = now;
+          state.linesSince = 0;
+          const text = await fillStreamPlaceholders(template, { user: pc.channel.displayName, args: [], channel: pc.channel.displayName, platform }, {
+            stream: () => this.streamInfo(guildId, platform),
+            count: (name, inc) => this.count(guildId, name, inc),
+          });
+          await this.send(guildId, platform, text).catch(() => undefined);
+        }
+      }
+      // Gelöschte Timer vergessen
+      const names = new Set(conn.config.timers.map((t) => t.name));
+      for (const key of conn.timers.keys()) if (!names.has(key.slice(0, key.lastIndexOf(':')))) conn.timers.delete(key);
+    }
   }
 
   async send(guildId: string, platform: StreamPlatformId, text: string, replyTo?: string): Promise<void> {

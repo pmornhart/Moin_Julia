@@ -1,4 +1,4 @@
-import { kickBadgeFlags, parseChatCommand, twitchBadgeFlags, type StreamChatMessage, type StreamerConfig } from '@moin/shared';
+import { kickBadgeFlags, twitchBadgeFlags, type StreamChatMessage } from '@moin/shared';
 
 /**
  * Streamer-Modus: reine Logik ohne Netzwerk (gut testbar) – Nachrichten von Twitch/Kick in ein
@@ -56,14 +56,6 @@ export function fromKick(body: unknown): StreamChatMessage | null {
     text: b.content,
     ...kickBadgeFlags(b.sender.identity?.badges ?? [], userId === channelId),
   };
-}
-
-/** Antwort auf eine Chat-Nachricht (oder null = nichts sagen). S2: nur !ping. */
-export function builtinReply(msg: StreamChatMessage, config: StreamerConfig): string | null {
-  const cmd = parseChatCommand(msg.text, config.prefix);
-  if (!cmd) return null;
-  if (cmd.name === 'ping' && config.builtins.ping) return `🏓 Pong, @${msg.displayName}!`;
-  return null;
 }
 
 /** Läuft das Token in den nächsten 5 Minuten ab? */

@@ -136,6 +136,9 @@ export function StreamerPanel({
             <ToggleRow name="platforms.twitch" label="Auf Twitch aktiv" description="Julia geht in deinen Twitch-Chat." defaultChecked={config.platforms.twitch} />
             <ToggleRow name="platforms.kick" label="Auf Kick aktiv" description="Julia geht in deinen Kick-Chat." defaultChecked={config.platforms.kick} />
             <ToggleRow name="builtins.ping" label="!ping" description="Antwortet mit „🏓 Pong!“ – zum Testen, ob Julia im Chat ist." defaultChecked={config.builtins.ping} />
+            <ToggleRow name="builtins.commandList" label="!befehle / !commands" description="Zeigt alle eigenen Befehle, die die Person benutzen darf." defaultChecked={config.builtins.commandList} />
+            <ToggleRow name="builtins.quotes" label="Zitate" description="!quote [Nummer] für alle, !addquote und !delquote für Mods." defaultChecked={config.builtins.quotes} />
+            <ToggleRow name="builtins.chatEditing" label="Befehle im Chat bearbeiten" description="Mods können mit !addcom, !editcom und !delcom eigene Befehle direkt im Chat anlegen." defaultChecked={config.builtins.chatEditing} />
           </SectionCard>
         </fieldset>
         <div className="flex items-center gap-4">

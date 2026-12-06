@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.72.0',
+    date: '2026-12-06',
+    title: 'Streamer-Modus: eigene Befehle, Timer und Platzhalter',
+    changes: [
+      { type: 'neu', text: 'Eigene Chat-Befehle für Twitch und Kick mit weiteren Namen, Rechten (Alle/Subs/VIPs/Mods/Streamer), Pausen und Platzhaltern wie {user}, {uptime}, {count:x}, {random:1-6}', link: 'g:streamer/befehle' },
+      { type: 'neu', text: 'Timer: Nachrichten im festen Abstand, nur wenn der Chat aktiv ist und auf Wunsch nur live', link: 'g:streamer/timer' },
+      { type: 'neu', text: 'Zitate (!quote, !addquote) und Zähler; Mods pflegen Befehle direkt im Chat mit !addcom, !editcom, !delcom', link: 'g:streamer/zitate' },
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-12-06',
     title: 'Streamer-Modus: Julia im Twitch- und Kick-Chat',
