@@ -12,6 +12,7 @@ import {
   type StreamCommand,
   type StreamerConfig,
 } from '@moin/shared';
+import { handleEconomyCommand, type GiveawayPort, type PendingDuel, type PointsStore } from './economy.js';
 import { grantPermit } from './moderation.js';
 
 /**
@@ -39,6 +40,11 @@ export interface ChatDeps extends PlaceholderResolvers {
   cooldowns: Map<string, number>;
   /** !permit: „plattform:login“ → bis wann ein Link erlaubt ist */
   permits: Map<string, number>;
+  /** S5: Punkte, Spiele, Giveaways (ohne = aus) */
+  pointsStore?: PointsStore;
+  giveaway?: GiveawayPort;
+  duels?: Map<string, PendingDuel>;
+  random?: () => number;
   now?: number;
 }
 
@@ -97,6 +103,19 @@ export async function handleChatCommand(msg: StreamChatMessage, deps: ChatDeps):
       if (!b.chatEditing || !isMod) return null;
       return editCommand(cmd.name, cmd.args, deps);
     default:
+  }
+
+  if (deps.pointsStore) {
+    const eco = await handleEconomyCommand(msg, cmd, {
+      config,
+      points: deps.pointsStore,
+      giveaway: deps.giveaway,
+      duels: deps.duels ?? new Map(),
+      cooldowns: deps.cooldowns,
+      now,
+      random: deps.random,
+    });
+    if (eco !== undefined) return eco;
   }
 
   const custom = findStreamCommand(config.commands, cmd.name, msg.platform);

@@ -36,6 +36,7 @@ import {
 import { handleChatCommand, timerDue, type QuoteStore, type TimerState } from './commands.js';
 import { fromKick, fromTwitch } from './logic.js';
 import { checkChatMessage, decideAction, warnText, type ModDecision } from './moderation.js';
+import { activeViewers, handleGiveawayKeyword, intervalPoints, type GiveawayPort, type OpenGiveaway, type PendingDuel, type PointsStore, type ViewerRef } from './economy.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
 /**
@@ -67,6 +68,13 @@ interface GuildConn {
   permits: Map<string, number>;
   /** Letzter Verstoß je „plattform:userId“ */
   strikes: Map<string, number>;
+  /** S5: wer zuletzt geschrieben hat (für Punkte fürs Dabeisein) */
+  seen: Map<string, { platform: StreamPlatformId; viewer: ViewerRef; isSub: boolean; at: number }>;
+  /** S5: wann jemand zuletzt Punkte für eine Nachricht bekam */
+  earned: Map<string, number>;
+  duels: Map<string, PendingDuel>;
+  lastPointsAt: number;
+  giveawayCache?: { at: number; value: OpenGiveaway | null };
 }
 
 const STREAM_CACHE_MS = 60_000;
@@ -90,7 +98,10 @@ class StreamerRuntime {
     this.statusTimer = setInterval(() => {
       for (const guildId of this.guilds.keys()) void this.writeStatus(guildId);
     }, 5 * 60_000);
-    this.timerLoop = setInterval(() => void this.runTimers().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Timer fehlgeschlagen')), 30_000);
+    this.timerLoop = setInterval(() => {
+      void this.runTimers().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Timer fehlgeschlagen'));
+      void this.runPoints().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Punkte fehlgeschlagen'));
+    }, 30_000);
   }
 
   async stop(): Promise<void> {
@@ -118,7 +129,7 @@ class StreamerRuntime {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map() };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now() };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -200,11 +211,23 @@ class StreamerRuntime {
       await this.moderate(guildId, msg, decideAction(verdict, msg, conn.config.moderation, conn.strikes));
       return;
     }
+    await this.earnForMessage(guildId, conn, msg).catch((e: unknown) => this.bot.logger.warn({ err: e, guildId }, 'Streamer-Punkte fehlgeschlagen'));
+    const points = this.pointsStore(guildId);
+    const giveaway = this.giveawayPort(guildId);
+    const joined = await handleGiveawayKeyword(msg, { config: conn.config, points, giveaway, duels: conn.duels, cooldowns: conn.cooldowns }).catch(() => null);
+    if (joined !== undefined) {
+      if (joined) await this.send(guildId, msg.platform, joined).catch(() => undefined);
+      return;
+    }
     const reply = await handleChatCommand(msg, {
       config: conn.config,
       channelName: pc.channel.displayName,
       cooldowns: conn.cooldowns,
       permits: conn.permits,
+      pointsStore: points,
+      giveaway,
+      duels: conn.duels,
+      points: () => points.balance(msg.platform, msg.userId),
       quotes: this.quotes(guildId, msg.platform),
       editor: { save: (commands) => this.saveCommands(guildId, commands) },
       stream: () => this.streamInfo(guildId, msg.platform),
@@ -214,6 +237,121 @@ class StreamerRuntime {
       return null;
     });
     if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  // ── S5: Punkte und Giveaways ──────────────────────────────────────────────
+
+  private pointsStore(guildId: string): PointsStore {
+    const prisma = this.bot.prisma;
+    const where = (platform: StreamPlatformId, userId: string) => ({ guildId_platform_userId: { guildId, platform, userId } });
+    return {
+      balance: async (platform, userId) => (await prisma.streamViewer.findUnique({ where: where(platform, userId), select: { points: true } }))?.points ?? 0,
+      findByLogin: async (platform, login) => prisma.streamViewer.findFirst({ where: { guildId, platform, login }, select: { userId: true, login: true, displayName: true, points: true } }),
+      add: async (platform, v, delta) => {
+        const row = await prisma.streamViewer.upsert({
+          where: where(platform, v.userId),
+          create: { guildId, platform, userId: v.userId, login: v.login, displayName: v.displayName, points: Math.max(0, delta) },
+          update: { points: { increment: delta }, login: v.login, displayName: v.displayName },
+          select: { points: true },
+        });
+        if (row.points >= 0) return row.points;
+        await prisma.streamViewer.update({ where: where(platform, v.userId), data: { points: 0 } });
+        return 0;
+      },
+      trySpend: async (platform, userId, amount) =>
+        (await prisma.streamViewer.updateMany({ where: { guildId, platform, userId, points: { gte: amount } }, data: { points: { decrement: amount } } })).count === 1,
+      top: async (platform, limit) => prisma.streamViewer.findMany({ where: { guildId, platform, points: { gt: 0 } }, orderBy: { points: 'desc' }, take: limit, select: { displayName: true, points: true } }),
+    };
+  }
+
+  private giveawayPort(guildId: string): GiveawayPort {
+    const prisma = this.bot.prisma;
+    return {
+      current: async () => {
+        const conn = this.guilds.get(guildId);
+        if (conn?.giveawayCache && Date.now() - conn.giveawayCache.at < 10_000) return conn.giveawayCache.value;
+        const row = await prisma.streamGiveaway.findFirst({ where: { guildId, open: true }, orderBy: { createdAt: 'desc' } });
+        const value = row ? ({ id: row.id, title: row.title, keyword: row.keyword, cost: row.cost, permission: row.permission, target: row.target } as OpenGiveaway) : null;
+        if (conn) conn.giveawayCache = { at: Date.now(), value };
+        return value;
+      },
+      enter: async (giveawayId, platform, v) => {
+        try {
+          await prisma.streamGiveawayEntry.create({ data: { giveawayId, platform, userId: v.userId, displayName: v.displayName } });
+          return true;
+        } catch {
+          return false; // schon dabei
+        }
+      },
+      count: (giveawayId) => prisma.streamGiveawayEntry.count({ where: { giveawayId } }),
+    };
+  }
+
+  /** Punkte für eine Chat-Nachricht (mit Pause) und „zuletzt gesehen“ merken */
+  private async earnForMessage(guildId: string, conn: GuildConn, msg: StreamChatMessage): Promise<void> {
+    const p = conn.config.points;
+    if (!p.enabled) return;
+    const key = `${msg.platform}:${msg.userId}`;
+    const viewer = { userId: msg.userId, login: msg.login, displayName: msg.displayName };
+    const now = Date.now();
+    conn.seen.set(key, { platform: msg.platform, viewer, isSub: msg.isSub, at: now });
+    const earn = p.perMessage > 0 && (conn.earned.get(key) ?? 0) + p.messageCooldownSec * 1000 <= now;
+    if (earn) conn.earned.set(key, now);
+    await this.bot.prisma.streamViewer.upsert({
+      where: { guildId_platform_userId: { guildId, platform: msg.platform, userId: msg.userId } },
+      create: { guildId, platform: msg.platform, userId: msg.userId, login: msg.login, displayName: msg.displayName, points: earn ? p.perMessage : 0, messages: 1 },
+      update: { login: msg.login, displayName: msg.displayName, messages: { increment: 1 }, lastSeenAt: new Date(), ...(earn ? { points: { increment: p.perMessage } } : {}) },
+    });
+  }
+
+  /** Punkte fürs Dabeisein: alle intervalMin Minuten an alle, die zuletzt geschrieben haben */
+  private async runPoints(): Promise<void> {
+    const now = Date.now();
+    for (const [guildId, conn] of this.guilds) {
+      const p = conn.config.points;
+      if (!p.enabled || p.perInterval <= 0 || now - conn.lastPointsAt < p.intervalMin * 60_000) continue;
+      conn.lastPointsAt = now;
+      // Alte Einträge vergessen
+      for (const [key, v] of conn.seen) if (now - v.at > p.activeMin * 60_000) conn.seen.delete(key);
+      const store = this.pointsStore(guildId);
+      for (const platform of ['twitch', 'kick'] as const) {
+        if (!conn[platform]) continue;
+        if (p.onlyLive && !(await this.streamInfo(guildId, platform).catch(() => null))) continue;
+        const viewers = activeViewers(conn.seen, p.activeMin, now).filter((v) => v.platform === platform);
+        for (const v of viewers) await store.add(platform, v.viewer, intervalPoints(p, v.isSub)).catch(() => undefined);
+      }
+    }
+  }
+
+  /** Nachricht an alle verbundenen Plattformen (je nach Ziel) */
+  async broadcast(guildId: string, target: 'both' | StreamPlatformId, text: string): Promise<void> {
+    const conn = this.guilds.get(guildId);
+    if (!conn) return;
+    for (const platform of ['twitch', 'kick'] as const) {
+      if (conn[platform] && targetMatches(target, platform)) await this.send(guildId, platform, text).catch(() => undefined);
+    }
+  }
+
+  /** Ansage aus dem Dashboard: giveaway:<id>:start|winner|end */
+  async announceGiveaway(guildId: string, id: string, kind: string): Promise<void> {
+    const conn = this.guilds.get(guildId);
+    if (conn) conn.giveawayCache = undefined;
+    const g = await this.bot.prisma.streamGiveaway.findFirst({ where: { id, guildId } });
+    if (!g || !conn) return;
+    const unit = conn.config.points.name;
+    const target = g.target as 'both' | StreamPlatformId;
+    if (kind === 'start') {
+      const cost = g.cost ? ` Kostet ${g.cost.toLocaleString('de-DE')} ${unit}.` : '';
+      await this.broadcast(guildId, target, `🎁 Giveaway: ${g.title}! Schreib „${g.keyword}“ in den Chat, um mitzumachen.${cost}`);
+    } else if (kind === 'winner') {
+      const winners = (Array.isArray(g.winners) ? g.winners : []) as { platform: StreamPlatformId; displayName: string }[];
+      const w = winners.at(-1);
+      if (w) await this.send(guildId, w.platform, `🎉 Gewinner von „${g.title}“: @${w.displayName}! Herzlichen Glückwunsch!`).catch(() => undefined);
+      const other = w?.platform === 'twitch' ? 'kick' : 'twitch';
+      if (w && targetMatches(target, other)) await this.send(guildId, other, `🎉 Gewinner von „${g.title}“: ${w.displayName} (auf ${w.platform === 'twitch' ? 'Twitch' : 'Kick'})!`).catch(() => undefined);
+    } else if (kind === 'end') {
+      await this.broadcast(guildId, target, `🎁 Das Giveaway „${g.title}“ ist beendet – danke fürs Mitmachen!`);
+    }
   }
 
   /** Strafe ausführen, Hinweis senden, im Verlauf fürs Dashboard merken */
@@ -386,7 +524,11 @@ export const streamerModule: BotModule = {
     await runtime?.sync(guildId);
   },
   async onAction(bot, guildId, action) {
-    const [kind, platform] = action.split(':');
+    const [kind, platform, sub] = action.split(':');
+    if (kind === 'giveaway' && platform && sub) {
+      await runtime?.announceGiveaway(guildId, platform, sub).catch((e: unknown) => bot.logger.warn({ err: e, guildId }, 'Giveaway-Ansage fehlgeschlagen'));
+      return;
+    }
     if (kind !== 'test' || (platform !== 'twitch' && platform !== 'kick')) return;
     await runtime?.send(guildId, platform, '👋 Julia ist da! (Test aus dem Dashboard)').catch((e: unknown) => bot.logger.warn({ err: e, guildId }, 'Streamer-Test fehlgeschlagen'));
   },

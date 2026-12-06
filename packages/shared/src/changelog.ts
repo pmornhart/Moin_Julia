@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.75.0',
+    date: '2026-12-07',
+    title: 'Chatbot: Punkte, Chat-Spiele und Giveaways',
+    changes: [
+      { type: 'neu', text: 'Punkte für Chat-Nachrichten und fürs Dabeisein (mit Sub-Bonus, eigener Name), !points, !top, !give, !addpoints für Mods, Bestenliste im Dashboard', link: 'g:streamer/punkte' },
+      { type: 'neu', text: 'Chat-Spiele: !gamble, !slots und !duel mit !accept/!deny – mit Mindest- und Höchsteinsatz und Pausen', link: 'g:streamer/punkte' },
+      { type: 'neu', text: 'Giveaways: im Dashboard starten, im Chat mit Stichwort mitmachen (auf Wunsch gegen Punkte), Gewinner per Klick ziehen und im Chat ansagen', link: 'g:streamer/giveaways' },
+    ],
+  },
+  {
     version: '0.74.0',
     date: '2026-12-06',
     title: 'Zwei Modi: Discord und Chatbot',

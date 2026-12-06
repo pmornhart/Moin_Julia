@@ -178,6 +178,69 @@ export interface StreamModLogEntry {
   error?: string;
 }
 
+/** S5: Treuepunkte wie bei BotRix (je Plattform getrennt) */
+export const streamPointsSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** Wie die Punkte im Chat heißen, z. B. „Kekse“ */
+    name: z.string().trim().min(1).max(20).default('Punkte'),
+    /** Pro Chat-Nachricht (höchstens einmal je Pause) */
+    perMessage: z.number().int().min(0).max(1000).default(1),
+    messageCooldownSec: z.number().int().min(0).max(3600).default(60),
+    /** Fürs Dabeisein: alle, die in den letzten „activeMin“ Minuten geschrieben haben */
+    perInterval: z.number().int().min(0).max(10_000).default(10),
+    intervalMin: z.number().int().min(1).max(60).default(5),
+    activeMin: z.number().int().min(1).max(120).default(15),
+    onlyLive: z.boolean().default(true),
+    /** Extra für Subs in Prozent (50 = anderthalbfach) */
+    subBonusPercent: z.number().int().min(0).max(500).default(50),
+    /** !give Name Anzahl: Punkte verschenken */
+    give: z.boolean().default(true),
+  })
+  .prefault({});
+export type StreamPoints = z.infer<typeof streamPointsSchema>;
+
+const gameBase = () => ({
+  enabled: z.boolean().default(true),
+  min: z.number().int().min(1).max(1_000_000).default(10),
+  max: z.number().int().min(1).max(10_000_000).default(10_000),
+  /** Pause pro Person (Sekunden) */
+  cooldownSec: z.number().int().min(0).max(3600).default(30),
+});
+
+/** S5: Chat-Spiele mit Punkten */
+export const streamGamesSchema = z
+  .object({
+    /** !gamble 100 | all | 50%: Gewinn = Einsatz */
+    gamble: z.object({ ...gameBase(), winChance: z.number().int().min(1).max(99).default(45) }).prefault({}),
+    /** !slots 100: drei Walzen */
+    slots: z.object(gameBase()).prefault({}),
+    /** !duel @Name 100 → !accept / !deny */
+    duel: z.object({ ...gameBase(), acceptSec: z.number().int().min(10).max(600).default(60) }).prefault({}),
+  })
+  .prefault({});
+export type StreamGames = z.infer<typeof streamGamesSchema>;
+
+/** Giveaway-Teilnahme: Stichwort im Chat */
+export const streamGiveawayInputSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  keyword: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^\S{1,30}$/, 'ein Wort ohne Leerzeichen'),
+  cost: z.number().int().min(0).max(1_000_000).default(0),
+  permission: z.enum(STREAM_PERMISSIONS).default('everyone'),
+  target: z.enum(STREAM_TARGETS).default('both'),
+});
+export type StreamGiveawayInput = z.infer<typeof streamGiveawayInputSchema>;
+export interface StreamGiveawayWinner {
+  platform: StreamPlatformId;
+  userId: string;
+  displayName: string;
+  at: string;
+}
+
 export const streamerConfigSchema = z.object({
   /** Zeichen vor Befehlen im Chat, z. B. „!“ */
   prefix: z.string().trim().min(1).max(3).default('!'),
@@ -202,6 +265,8 @@ export const streamerConfigSchema = z.object({
     })
     .prefault({}),
   moderation: streamModerationSchema,
+  points: streamPointsSchema,
+  games: streamGamesSchema,
   commands: z.array(streamCommandSchema).max(300).default([]),
   timers: z.array(streamTimerSchema).max(30).default([]),
 });
@@ -293,7 +358,7 @@ export function findStreamCommand(commands: readonly StreamCommand[], name: stri
 }
 
 /** Eingebaute Befehlsnamen – eigene Befehle dürfen nicht so heißen */
-export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom', 'permit'] as const;
+export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom', 'permit', 'points', 'punkte', 'top', 'give', 'addpoints', 'gamble', 'slots', 'duel', 'accept', 'deny', 'giveaway'] as const;
 
 /** Platzhalter für die Hilfe im Dashboard (Syntax in geschweiften Klammern) */
 export const STREAM_PLACEHOLDERS: readonly { token: string; help: string }[] = [
@@ -307,6 +372,7 @@ export const STREAM_PLACEHOLDERS: readonly { token: string; help: string }[] = [
   { token: '{game}', help: 'Kategorie/Spiel' },
   { token: '{uptime}', help: 'wie lange du schon live bist' },
   { token: '{viewers}', help: 'Zuschauer gerade' },
+  { token: '{points}', help: 'Punkte der Person (Punkte & Spiele)' },
   { token: '{random:1-100}', help: 'Zufallszahl im Bereich' },
   { token: '{pick:a|b|c}', help: 'zufällig eins davon' },
   { token: '{count:name}', help: 'Zähler „name“ um 1 erhöhen und anzeigen' },
@@ -338,6 +404,8 @@ export interface PlaceholderContext {
 export interface PlaceholderResolvers {
   stream?: () => Promise<{ title: string; game: string; startedAt: string | null; viewers: number | null } | null>;
   count?: (name: string, increment: boolean) => Promise<number>;
+  /** Punkte der Person, die schreibt */
+  points?: () => Promise<number>;
 }
 
 const TOKEN = /\{([a-z]+|\d)(?::([^{}]*))?\}/gi;
@@ -395,6 +463,8 @@ export async function fillStreamPlaceholders(template: string, ctx: PlaceholderC
         if (!counter || !resolvers.count) return '0';
         return String(await resolvers.count(counter, key === 'count'));
       }
+      case 'points':
+        return String(resolvers.points ? await resolvers.points().catch(() => 0) : 0);
       case 'time':
         return now.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
       case 'date':

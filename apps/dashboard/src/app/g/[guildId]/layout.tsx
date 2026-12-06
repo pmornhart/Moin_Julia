@@ -97,11 +97,14 @@ export default async function GuildLayout({
               <NavLink href={`${sb}/zitate`} icon="💾">
                 {`Zitate & Zähler (${quoteCount})`}
               </NavLink>
-            </NavGroup>
-            <NavGroup title="Kommt noch">
-              <NavLink href="#" icon="🎰" soon>
+              <NavLink href={`${sb}/punkte`} icon="🎰" state={streamer.points.enabled ? 'on' : 'off'}>
                 Punkte & Spiele
               </NavLink>
+              <NavLink href={`${sb}/giveaways`} icon="🎁">
+                Giveaways
+              </NavLink>
+            </NavGroup>
+            <NavGroup title="Kommt noch">
               <NavLink href="#" icon="🎉" soon>
                 Events
               </NavLink>

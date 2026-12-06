@@ -1510,6 +1510,41 @@ check(true, 'API-Limit wieder entfernt');
   await page.locator('textarea[name="links.allow"]').fill(allowBefore);
   await page.getByRole('button', { name: 'Speichern' }).click();
   await page.getByText('Gespeichert').first().waitFor();
+  // S5 Punkte & Spiele: eigener Name, Einsatz-Grenzen geprüft
+  await page.goto(`${overview}/streamer/punkte`);
+  await page.locator('#points\\.enabled').check({ force: true });
+  await page.locator('input[name="points.name"]').fill('Kekse');
+  await page.locator('input[name="gamble.min"]').fill('500');
+  await page.locator('input[name="gamble.max"]').fill('100');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Mindesteinsatz ist größer').waitFor();
+  check(true, 'Streamer: Mindesteinsatz > Höchsteinsatz abgelehnt');
+  await page.locator('input[name="gamble.min"]').fill('10');
+  await page.locator('input[name="gamble.max"]').fill('10000');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.reload();
+  check((await page.locator('input[name="points.name"]').inputValue()) === 'Kekse', 'Streamer: Punkte heißen „Kekse“');
+  // S5 Giveaway: starten, ziehen ohne Teilnehmer, beenden
+  await page.goto(`${overview}/streamer/giveaways`);
+  await page.locator('input[name="title"]').fill('Test-Key');
+  await page.getByRole('button', { name: 'Giveaway starten' }).click();
+  await page.getByText('Läuft: Test-Key').waitFor();
+  check((await page.locator('input[name="cost"]').count()) === 0, 'Streamer: Giveaway läuft');
+  await page.getByRole('button', { name: 'Gewinner ziehen' }).click();
+  await page.getByText('Noch niemand macht mit.').waitFor();
+  check(true, 'Streamer: Ziehen ohne Teilnehmer gibt Hinweis');
+  await page.getByRole('button', { name: 'Beenden' }).click();
+  await page.getByRole('button', { name: 'Ja, Beenden' }).click();
+  await page.getByText('Beendet.').waitFor();
+  await page.reload();
+  check(await page.getByRole('button', { name: 'Giveaway starten' }).isVisible(), 'Streamer: Giveaway beendet, neues startbar');
+  // Aufräumen
+  await page.goto(`${overview}/streamer/punkte`);
+  await page.locator('#points\\.enabled').uncheck({ force: true });
+  await page.locator('input[name="points.name"]').fill('Punkte');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
 }
 
 // Wartungsmodus (Wunsch 13.10.): alle anderen sehen die Wartungsseite, der Instanz-Admin weiter das Dashboard

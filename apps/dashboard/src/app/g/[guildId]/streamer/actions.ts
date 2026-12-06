@@ -1,5 +1,6 @@
 'use server';
 
+import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { loadStreamAccounts } from '@moin/db';
 import {
@@ -13,6 +14,8 @@ import {
   STREAM_ROLES,
   STREAM_TARGETS,
   streamerConfigSchema,
+  streamGiveawayInputSchema,
+  type StreamGiveawayWinner,
   type StreamerConfig,
   type StreamPlatformId,
   type StreamRoleId,
@@ -222,4 +225,100 @@ export async function saveStreamModeration(guildId: string, form: FormData): Pro
     ...filters,
   };
   return savePart(guildId, session.userId, { moderation } as unknown as Partial<StreamerConfig>);
+}
+
+// ── S5: Punkte, Spiele, Giveaways ────────────────────────────────────────────
+
+export async function saveStreamPoints(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins dürfen Punkte einstellen.' };
+  const current = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config);
+  const points = {
+    enabled: formBool(form, 'points.enabled'),
+    name: formString(form, 'points.name') ?? 'Punkte',
+    perMessage: num(form, 'points.perMessage', current.points.perMessage),
+    messageCooldownSec: num(form, 'points.messageCooldownSec', current.points.messageCooldownSec),
+    perInterval: num(form, 'points.perInterval', current.points.perInterval),
+    intervalMin: num(form, 'points.intervalMin', current.points.intervalMin),
+    activeMin: num(form, 'points.activeMin', current.points.activeMin),
+    onlyLive: formBool(form, 'points.onlyLive'),
+    subBonusPercent: num(form, 'points.subBonusPercent', current.points.subBonusPercent),
+    give: formBool(form, 'points.give'),
+  };
+  const game = (g: 'gamble' | 'slots' | 'duel') => ({
+    ...current.games[g],
+    enabled: formBool(form, `${g}.enabled`),
+    min: num(form, `${g}.min`, current.games[g].min),
+    max: num(form, `${g}.max`, current.games[g].max),
+    cooldownSec: num(form, `${g}.cooldownSec`, current.games[g].cooldownSec),
+  });
+  const games = {
+    gamble: { ...game('gamble'), winChance: num(form, 'gamble.winChance', current.games.gamble.winChance) },
+    slots: game('slots'),
+    duel: { ...game('duel'), acceptSec: num(form, 'duel.acceptSec', current.games.duel.acceptSec) },
+  };
+  for (const [k, g] of Object.entries(games)) if (g.min > g.max) return { ok: false, message: `${k}: Der Mindesteinsatz ist größer als der Höchsteinsatz.` };
+  return savePart(guildId, session.userId, { points, games } as unknown as Partial<StreamerConfig>);
+}
+
+export async function setViewerPoints(guildId: string, id: string, value: number): Promise<ActionResult> {
+  const { canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  if (!Number.isInteger(value) || value < 0 || value > 1_000_000_000) return { ok: false, message: 'Ungültiger Wert.' };
+  await db().streamViewer.updateMany({ where: { id, guildId }, data: { points: value } });
+  revalidatePath(`/g/${guildId}/streamer/punkte`);
+  return { ok: true, message: 'Gespeichert.' };
+}
+
+export async function resetStreamPoints(guildId: string, platform: StreamPlatformId): Promise<ActionResult> {
+  const { canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  if (!STREAM_PLATFORMS.includes(platform)) return { ok: false, message: 'Unbekannte Plattform.' };
+  const { count } = await db().streamViewer.updateMany({ where: { guildId, platform }, data: { points: 0 } });
+  revalidatePath(`/g/${guildId}/streamer/punkte`);
+  return { ok: true, message: `Punkte von ${count} Personen auf 0 gesetzt.` };
+}
+
+export async function startStreamGiveaway(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins dürfen Giveaways starten.' };
+  const parsed = streamGiveawayInputSchema.safeParse({
+    title: formString(form, 'title') ?? '',
+    keyword: formString(form, 'keyword') ?? '!join',
+    cost: num(form, 'cost', 0),
+    permission: formString(form, 'permission') ?? 'everyone',
+    target: formString(form, 'target') ?? 'both',
+  });
+  if (!parsed.success) return invalid(parsed.error.issues[0]);
+  if (await db().streamGiveaway.count({ where: { guildId, open: true } })) return { ok: false, message: 'Es läuft schon ein Giveaway – erst beenden.' };
+  const g = await db().streamGiveaway.create({ data: { guildId, ...parsed.data } });
+  await sendModuleAction(guildId, 'streamer', `giveaway:${g.id}:start`, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/giveaways`);
+  return { ok: true, message: 'Gestartet – Julia sagt es im Chat an.' };
+}
+
+export async function drawStreamGiveaway(guildId: string, id: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const g = await db().streamGiveaway.findFirst({ where: { id, guildId }, include: { entries: true } });
+  if (!g) return { ok: false, message: 'Giveaway nicht gefunden.' };
+  const winners = (Array.isArray(g.winners) ? g.winners : []) as unknown as StreamGiveawayWinner[];
+  const taken = new Set(winners.map((w) => `${w.platform}:${w.userId}`));
+  const pool = g.entries.filter((e) => !taken.has(`${e.platform}:${e.userId}`));
+  if (!pool.length) return { ok: false, message: winners.length ? 'Alle Teilnehmer haben schon gewonnen.' : 'Noch niemand macht mit.' };
+  const e = pool[randomInt(pool.length)]!;
+  const winner: StreamGiveawayWinner = { platform: e.platform as StreamPlatformId, userId: e.userId, displayName: e.displayName, at: new Date().toISOString() };
+  await db().streamGiveaway.update({ where: { id }, data: { winners: [...winners, winner] as never } });
+  await sendModuleAction(guildId, 'streamer', `giveaway:${id}:winner`, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/giveaways`);
+  return { ok: true, message: `🎉 Gewonnen hat ${e.displayName} (${e.platform === 'twitch' ? 'Twitch' : 'Kick'}).` };
+}
+
+export async function endStreamGiveaway(guildId: string, id: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const { count } = await db().streamGiveaway.updateMany({ where: { id, guildId, open: true }, data: { open: false, closedAt: new Date() } });
+  if (count) await sendModuleAction(guildId, 'streamer', `giveaway:${id}:end`, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/giveaways`);
+  return { ok: true, message: 'Beendet.' };
 }

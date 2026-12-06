@@ -94,3 +94,16 @@ describe('Streamer-Moderation: Einstellungen', () => {
     expect(STREAM_BUILTIN_NAMES).toContain('permit');
   });
 });
+
+describe('Streamer-Punkte und Spiele: Einstellungen', () => {
+  it('Standard: aus, Spiele an, Giveaway-Stichwort klein und ohne Leerzeichen', async () => {
+    const { streamGiveawayInputSchema } = await import('./streamer.js');
+    const c = parseStreamerConfig({});
+    expect(c.points).toMatchObject({ enabled: false, name: 'Punkte', perMessage: 1, perInterval: 10, intervalMin: 5 });
+    expect(c.games.gamble).toMatchObject({ enabled: true, winChance: 45, min: 10 });
+    expect(c.games.duel.acceptSec).toBe(60);
+    expect(streamGiveawayInputSchema.parse({ title: 'Key', keyword: '!JOIN' }).keyword).toBe('!join');
+    expect(streamGiveawayInputSchema.safeParse({ title: 'Key', keyword: 'zwei worte' }).success).toBe(false);
+    expect(STREAM_BUILTIN_NAMES).toEqual(expect.arrayContaining(['gamble', 'giveaway', 'top']));
+  });
+});

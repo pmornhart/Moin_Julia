@@ -638,3 +638,50 @@ model StreamQuote {
 
   @@unique([guildId, number])
 }
+
+/// Streamer-Modus S5: Zuschauer mit Punkten (je Plattform getrennt, Twitch und Kick sind verschiedene Konten)
+model StreamViewer {
+  id          String   @id @default(cuid())
+  guildId     String
+  platform    String
+  userId      String
+  login       String
+  displayName String
+  points      Int      @default(0)
+  messages    Int      @default(0)
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([guildId, platform, userId])
+  @@index([guildId, platform, points])
+  @@index([guildId, platform, login])
+}
+
+/// Streamer-Modus S5: Giveaways (Verlosungen im Chat)
+model StreamGiveaway {
+  id         String                @id @default(cuid())
+  guildId    String
+  title      String
+  keyword    String
+  cost       Int                   @default(0)
+  permission String                @default("everyone")
+  target     String                @default("both")
+  open       Boolean               @default(true)
+  /// Gezogene Gewinner: [{ platform, userId, displayName, at }]
+  winners    Json                  @default("[]")
+  createdAt  DateTime              @default(now())
+  closedAt   DateTime?
+  entries    StreamGiveawayEntry[]
+
+  @@index([guildId, open])
+}
+
+model StreamGiveawayEntry {
+  giveawayId  String
+  giveaway    StreamGiveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+  platform    String
+  userId      String
+  displayName String
+  createdAt   DateTime       @default(now())
+
+  @@id([giveawayId, platform, userId])
+}

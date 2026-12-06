@@ -174,7 +174,7 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] S2 Chat-Verbindung Twitch + Kick → **0.71.0**, siehe [89-streamer-chat.md](docs/bauprotokoll/89-streamer-chat.md)
   - [x] S3 Befehle, Timer, Platzhalter, Zitate, Zähler → **0.72.0**, siehe [90-streamer-befehle.md](docs/bauprotokoll/90-streamer-befehle.md)
   - [x] S4 Chat-Moderation → **0.73.0**, siehe [91-streamer-moderation.md](docs/bauprotokoll/91-streamer-moderation.md)
-  - [ ] S5 Punkte, Chat-Spiele, Giveaways
+  - [x] S5 Punkte, Chat-Spiele, Giveaways → **0.75.0**, siehe [93-streamer-punkte.md](docs/bauprotokoll/93-streamer-punkte.md)
   - [ ] S6 Events im Chat
   - [ ] S7 Spotify
   - [ ] S8 Overlays für OBS
