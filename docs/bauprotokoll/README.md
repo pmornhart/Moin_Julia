@@ -108,3 +108,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Pakete 0.70.4 | 06.12.2026 | Claude-SDK 1.x (API 2026-10-21), Next.js 16.4.6, @napi-rs/canvas 1.0.13; opusscript bleibt 0.0.8 (Issue #1) | – | – |
 | Streamer-Modus S2 0.71.0 | 06.12.2026 | 🎮 Julia im Twitch- und Kick-Chat: eigener Bot-Account, Verbinden per OAuth, !ping, Test-Nachricht | [Bild](img/89-streamer.png) | [89-streamer-chat.md](89-streamer-chat.md) |
 | Streamer-Modus S3 0.72.0 | 06.12.2026 | 🎮 Eigene Chat-Befehle, Timer, Platzhalter, Zitate und Zähler für Twitch und Kick (wie BotRix) | [Bild](img/90-streamer-befehle.png) | [90-streamer-befehle.md](90-streamer-befehle.md) |
+| Streamer-Modus S4 0.73.0 | 06.12.2026 | 🛡️ Chat-Moderation für Twitch und Kick: Wortfilter, Links mit !permit, Caps, Sonderzeichen, Spam, Länge; Strafen und Verlauf | [Bild](img/91-streamer-moderation.png) | [91-streamer-moderation.md](91-streamer-moderation.md) |

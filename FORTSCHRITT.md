@@ -173,10 +173,11 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] S1 Planung (06.12.)
   - [x] S2 Chat-Verbindung Twitch + Kick → **0.71.0**, siehe [89-streamer-chat.md](docs/bauprotokoll/89-streamer-chat.md)
   - [x] S3 Befehle, Timer, Platzhalter, Zitate, Zähler → **0.72.0**, siehe [90-streamer-befehle.md](docs/bauprotokoll/90-streamer-befehle.md)
-  - [ ] S4 Chat-Moderation
+  - [x] S4 Chat-Moderation → **0.73.0**, siehe [91-streamer-moderation.md](docs/bauprotokoll/91-streamer-moderation.md)
   - [ ] S5 Punkte, Chat-Spiele, Giveaways
   - [ ] S6 Events im Chat
   - [ ] S7 Spotify
   - [ ] S8 Overlays für OBS
   - [ ] S9 BotRix-Import (über Philips PC)
   - [ ] S10 Julia im Stream-Chat, Gesamttest
+- [ ] **Zwei getrennte Modi (Wunsch Philip, 06.12.):** Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus. Geplant direkt nach S10 (vor dem Gesamttest), wenn nicht „dringend“.

@@ -24,6 +24,7 @@ function deps(config: unknown = {}, over: Partial<ChatDeps> = {}): ChatDeps & { 
     config: parseStreamerConfig(config),
     channelName: 'Philip',
     cooldowns: new Map<string, number>(),
+    permits: new Map<string, number>(),
     now: 1_000_000,
     quotes: {
       list,

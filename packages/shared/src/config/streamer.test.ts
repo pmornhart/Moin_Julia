@@ -28,7 +28,7 @@ describe('Streamer-Modus', () => {
   });
 });
 
-import { fillStreamPlaceholders, findStreamCommand, formatUptime, hasStreamPermission, streamCommandSchema } from './streamer.js';
+import { fillStreamPlaceholders, findStreamCommand, formatUptime, hasStreamPermission, streamCommandSchema, STREAM_BUILTIN_NAMES } from './streamer.js';
 
 describe('Streamer-Modus: Befehle', () => {
   const base = { isBroadcaster: false, isMod: false, isVip: false, isSub: false };
@@ -80,5 +80,17 @@ describe('Streamer-Modus: Befehle', () => {
     expect(calls).toHaveLength(1);
     expect(await fillStreamPlaceholders('{uptime}', ctx, { stream: async () => null })).toBe('offline');
     expect(await fillStreamPlaceholders('{touser}', ctx)).toBe('Max');
+  });
+});
+
+describe('Streamer-Moderation: Einstellungen', () => {
+  it('Standard: aus, Links/Caps/Wiederholung/Wörter vorbereitet, Domains bereinigt', () => {
+    const m = parseStreamerConfig({}).moderation;
+    expect(m.enabled).toBe(false);
+    expect([m.links.enabled, m.caps.enabled, m.repeat.enabled, m.words.enabled, m.symbols.enabled, m.length.enabled]).toEqual([true, true, true, true, false, false]);
+    expect(m.words.action).toBe('timeout');
+    const parsed = parseStreamerConfig({ moderation: { links: { allow: ['https://www.Discord.gg/abc', 'Twitter.com'] } } }).moderation.links.allow;
+    expect(parsed).toEqual(['discord.gg', 'twitter.com']);
+    expect(STREAM_BUILTIN_NAMES).toContain('permit');
   });
 });

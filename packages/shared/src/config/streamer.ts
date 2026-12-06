@@ -104,6 +104,80 @@ export const streamTimerSchema = z.object({
 });
 export type StreamTimer = z.infer<typeof streamTimerSchema>;
 
+/** Chat-Moderation (S4): was bei einem Verstoß passiert */
+export const STREAM_MOD_ACTIONS = ['delete', 'timeout', 'ban'] as const;
+export type StreamModAction = (typeof STREAM_MOD_ACTIONS)[number];
+export const STREAM_MOD_ACTION_LABELS: Record<StreamModAction, string> = { delete: 'Nachricht löschen', timeout: 'Timeout', ban: 'Bannen' };
+/** Ab dieser Stufe greift die Moderation nicht (Mods und du sind immer ausgenommen) */
+export const STREAM_MOD_EXEMPT = ['everyone', 'sub', 'vip', 'mod'] as const;
+export const STREAM_MOD_EXEMPT_LABELS: Record<(typeof STREAM_MOD_EXEMPT)[number], string> = {
+  everyone: 'Niemand (alle werden geprüft)',
+  sub: 'Subs, VIPs und Mods',
+  vip: 'VIPs und Mods',
+  mod: 'nur Mods',
+};
+export const STREAM_MOD_FILTERS = ['words', 'links', 'caps', 'symbols', 'repeat', 'length'] as const;
+export type StreamModFilter = (typeof STREAM_MOD_FILTERS)[number];
+export const STREAM_MOD_FILTER_LABELS: Record<StreamModFilter, string> = {
+  words: 'Verbotene Wörter',
+  links: 'Links',
+  caps: 'GROSSBUCHSTABEN',
+  symbols: 'Sonderzeichen',
+  repeat: 'Wiederholungen (Spam)',
+  length: 'Lange Nachrichten',
+};
+
+const modBase = (enabled: boolean, action: StreamModAction) => ({
+  enabled: z.boolean().default(enabled),
+  action: z.enum(STREAM_MOD_ACTIONS).default(action),
+  /** Dauer bei „Timeout“ in Sekunden (Kick rechnet in Minuten, mindestens 1) */
+  timeoutSec: z.number().int().min(1).max(1_209_600).default(60),
+});
+
+const domain = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((d) => d.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''))
+  .pipe(z.string().regex(/^([a-z0-9-]+\.)+[a-z]{2,}$/, 'keine gültige Domain'));
+
+export const streamModerationSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    exempt: z.enum(STREAM_MOD_EXEMPT).default('vip'),
+    /** Erster Verstoß (in 10 Minuten): nur löschen und Hinweis, erst danach die eingestellte Strafe */
+    warnFirst: z.boolean().default(true),
+    /** Hinweis im Chat, {user} und {reason} werden ersetzt; leer = still */
+    warnMessage: z.string().trim().max(300).default('@{user} ⚠️ {reason}'),
+    /** So lange gilt !permit (Sekunden) */
+    permitSec: z.number().int().min(10).max(600).default(60),
+    words: z.object({ ...modBase(true, 'timeout'), list: z.array(z.string().trim().toLowerCase().min(1).max(50)).max(300).default([]) }).prefault({}),
+    links: z.object({ ...modBase(true, 'delete'), allow: z.array(domain).max(100).default(['twitch.tv', 'kick.com', 'youtube.com', 'youtu.be']) }).prefault({}),
+    caps: z.object({ ...modBase(true, 'delete'), minLength: z.number().int().min(5).max(200).default(15), percent: z.number().int().min(30).max(100).default(70) }).prefault({}),
+    symbols: z.object({ ...modBase(false, 'delete'), minLength: z.number().int().min(5).max(200).default(15), percent: z.number().int().min(20).max(100).default(50) }).prefault({}),
+    repeat: z.object({ ...modBase(true, 'delete'),
+      /** Gleiches Zeichen so oft hintereinander, z. B. „aaaaaaaa…“ */
+      chars: z.number().int().min(3).max(100).default(15),
+      /** Gleiches Wort so oft in einer Nachricht */
+      words: z.number().int().min(2).max(50).default(8),
+    }).prefault({}),
+    length: z.object({ ...modBase(false, 'delete'), max: z.number().int().min(20).max(500).default(300) }).prefault({}),
+  })
+  .prefault({});
+export type StreamModeration = z.infer<typeof streamModerationSchema>;
+
+/** Redis: letzte Eingriffe der Moderation (schreibt der Bot, zeigt das Dashboard) */
+export const streamerModLogKey = (guildId: string) => `moin:streamer:modlog:${guildId}`;
+export interface StreamModLogEntry {
+  at: string;
+  platform: StreamPlatformId;
+  user: string;
+  filter: StreamModFilter;
+  action: StreamModAction | 'warn';
+  text: string;
+  error?: string;
+}
+
 export const streamerConfigSchema = z.object({
   /** Zeichen vor Befehlen im Chat, z. B. „!“ */
   prefix: z.string().trim().min(1).max(3).default('!'),
@@ -123,8 +197,11 @@ export const streamerConfigSchema = z.object({
       quotes: z.boolean().default(true),
       /** !addcom, !editcom, !delcom für Mods */
       chatEditing: z.boolean().default(true),
+      /** !permit Name: darf kurz einen Link schicken (Mods) */
+      permit: z.boolean().default(true),
     })
     .prefault({}),
+  moderation: streamModerationSchema,
   commands: z.array(streamCommandSchema).max(300).default([]),
   timers: z.array(streamTimerSchema).max(30).default([]),
 });
@@ -216,7 +293,7 @@ export function findStreamCommand(commands: readonly StreamCommand[], name: stri
 }
 
 /** Eingebaute Befehlsnamen – eigene Befehle dürfen nicht so heißen */
-export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom'] as const;
+export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom', 'permit'] as const;
 
 /** Platzhalter für die Hilfe im Dashboard (Syntax in geschweiften Klammern) */
 export const STREAM_PLACEHOLDERS: readonly { token: string; help: string }[] = [

@@ -4,13 +4,14 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.72.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.73.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.72.0): Unit 585, Klick 281/281, Seiten 48 × 2.
+- Tests laut letztem Stand (0.73.0): Unit 598, Klick 284/284, Seiten 49 × 2.
 
 ## Zuletzt gemacht
+- 2026-12-06: 0.73.0 Streamer-Modus S4: Chat-Moderation (Filter, !permit, Strafen, Verlauf)
 - 2026-12-06: 0.72.0 Streamer-Modus S3: eigene Befehle, Timer, Platzhalter, Zitate, Zähler (auch !addcom/!editcom/!delcom im Chat)
 - 2026-12-06: 0.71.0 Streamer-Modus S2: Julia im Twitch- und Kick-Chat (Bot-Account + Kanal verbinden, !ping)
 - 2026-12-06: 0.70.4 Pakete aktualisiert (Issue #1, Runde 2): Claude-SDK 1.x, Next.js 16.4.6, canvas 1.0.13
@@ -21,7 +22,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- **In Arbeit: Streamer-Modus** – S1–S3 fertig (0.72.0), als Nächstes S4 Chat-Moderation, danach S5 Punkte/Spiele/Giveaways, S6 Events, S7 Spotify, S8 Overlays, S9 BotRix-Import, S10 Julia im Stream-Chat – siehe Ende von `FORTSCHRITT.md`. Neue Wünsche dort **ans Ende** anhängen.
+- **In Arbeit: Streamer-Modus** – S1–S4 fertig (0.73.0), als Nächstes S5 Punkte/Spiele/Giveaways, S6 Events, S7 Spotify, S8 Overlays, S9 BotRix-Import, S10 Julia im Stream-Chat; danach neuer Wunsch: Discord-Modus und Chatbot-Modus als zwei getrennte „Apps“ mit Umschalter – siehe Ende von `FORTSCHRITT.md`. Neue Wünsche dort **ans Ende** anhängen.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.
 - Noch von Philip echt zu testen bzw. zu bestätigen (laut FORTSCHRITT): Julia im echten Sprachkanal (0.60.0), Piper-Dienst auf echtem Server (0.50.0), „App hinzufügen“ (Public Bot im Developer Portal an?), einige ältere „von Philip zu bestätigen“-Punkte (Musik-Quellen, Security-Audit-Standards, Selbstheilung ohne Code-Umschreiben).
 - **Lizenz** ist noch nicht gewählt (keine LICENSE-Datei im Repo).

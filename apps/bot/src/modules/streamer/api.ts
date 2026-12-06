@@ -161,3 +161,55 @@ export async function kickStreamInfo(prisma: PrismaClient, broadcaster: LoadedSt
   if (!c?.stream?.is_live) return null;
   return { title: c.stream_title ?? '', game: c.category?.name ?? '', startedAt: c.stream.start_time ?? null, viewers: c.stream.viewer_count ?? null };
 }
+
+// ── Moderation (S4): der Bot-Account muss Mod im Kanal sein ────────────────────
+
+const NOT_MOD = 'Der Bot-Account ist in deinem Kanal kein Mod.';
+/** Kick rechnet Timeouts in Minuten (1 bis 7 Tage) */
+const KICK_MAX_TIMEOUT_MIN = 10_080;
+
+/** Twitch: einzelne Nachricht löschen */
+export async function twitchDeleteMessage(prisma: PrismaClient, bot: LoadedStreamAccount, creds: AppCreds, broadcasterId: string, messageId: string, f: Fetch = fetch): Promise<void> {
+  const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: bot.platformUserId, message_id: messageId });
+  const res = await withToken(prisma, bot, creds, (token) => f(`${TWITCH_API}/moderation/chat?${q}`, { method: 'DELETE', headers: { 'client-id': creds.clientId, authorization: `Bearer ${token}` } }), f);
+  if (res.status === 403) throw new Error(NOT_MOD);
+  if (!res.ok && res.status !== 404) throw new Error(`Twitch: Löschen fehlgeschlagen (HTTP ${res.status})`);
+}
+
+/** Twitch: Timeout (Sekunden) oder Bann (ohne Dauer) */
+export async function twitchBan(prisma: PrismaClient, bot: LoadedStreamAccount, creds: AppCreds, broadcasterId: string, userId: string, durationSec: number | null, reason: string, f: Fetch = fetch): Promise<void> {
+  const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: bot.platformUserId });
+  const data: Record<string, unknown> = { user_id: userId, reason: reason.slice(0, 500) };
+  if (durationSec) data.duration = Math.min(1_209_600, Math.max(1, durationSec));
+  const res = await withToken(
+    prisma,
+    bot,
+    creds,
+    (token) => f(`${TWITCH_API}/moderation/bans?${q}`, { method: 'POST', headers: { 'client-id': creds.clientId, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ data }) }),
+    f,
+  );
+  if (res.status === 403) throw new Error(NOT_MOD);
+  if (!res.ok) throw new Error(`Twitch: ${durationSec ? 'Timeout' : 'Bann'} fehlgeschlagen (HTTP ${res.status})`);
+}
+
+/** Kick: einzelne Nachricht löschen */
+export async function kickDeleteMessage(prisma: PrismaClient, bot: LoadedStreamAccount, creds: AppCreds, messageId: string, f: Fetch = fetch): Promise<void> {
+  const res = await withToken(prisma, bot, creds, (token) => f(`${KICK_API}/chat/${encodeURIComponent(messageId)}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }), f);
+  if (res.status === 403) throw new Error(NOT_MOD);
+  if (!res.ok && res.status !== 404) throw new Error(`Kick: Löschen fehlgeschlagen (HTTP ${res.status})`);
+}
+
+/** Kick: Timeout (wird auf ganze Minuten aufgerundet) oder Bann */
+export async function kickBan(prisma: PrismaClient, bot: LoadedStreamAccount, creds: AppCreds, broadcasterId: string, userId: string, durationSec: number | null, reason: string, f: Fetch = fetch): Promise<void> {
+  const body: Record<string, unknown> = { broadcaster_user_id: Number(broadcasterId), user_id: Number(userId), reason: reason.slice(0, 100) };
+  if (durationSec) body.duration = Math.min(KICK_MAX_TIMEOUT_MIN, Math.max(1, Math.ceil(durationSec / 60)));
+  const res = await withToken(
+    prisma,
+    bot,
+    creds,
+    (token) => f(`${KICK_API}/moderation/bans`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) }),
+    f,
+  );
+  if (res.status === 403) throw new Error(NOT_MOD);
+  if (!res.ok) throw new Error(`Kick: ${durationSec ? 'Timeout' : 'Bann'} fehlgeschlagen (HTTP ${res.status})`);
+}

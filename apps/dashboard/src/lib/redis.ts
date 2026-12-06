@@ -63,6 +63,22 @@ export async function getHealEvents(limit = 20): Promise<HealEvent[]> {
   }
 }
 
+/** Redis-Liste als JSON-Einträge lesen (neueste zuerst, kaputte Einträge überspringen) */
+export async function getJsonList<T>(key: string, limit = 50): Promise<T[]> {
+  try {
+    const raw = await redis().lrange(key, 0, limit - 1);
+    return raw.flatMap((x) => {
+      try {
+        return [JSON.parse(x) as T];
+      } catch {
+        return [];
+      }
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function cacheGet<T>(key: string): Promise<T | null> {
   try {
     const raw = await redis().get(key);

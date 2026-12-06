@@ -139,6 +139,7 @@ export function StreamerPanel({
             <ToggleRow name="builtins.commandList" label="!befehle / !commands" description="Zeigt alle eigenen Befehle, die die Person benutzen darf." defaultChecked={config.builtins.commandList} />
             <ToggleRow name="builtins.quotes" label="Zitate" description="!quote [Nummer] für alle, !addquote und !delquote für Mods." defaultChecked={config.builtins.quotes} />
             <ToggleRow name="builtins.chatEditing" label="Befehle im Chat bearbeiten" description="Mods können mit !addcom, !editcom und !delcom eigene Befehle direkt im Chat anlegen." defaultChecked={config.builtins.chatEditing} />
+            <ToggleRow name="builtins.permit" label="!permit" description="Mods erlauben jemandem kurz einen Link (für den Linkfilter unter Moderation)." defaultChecked={config.builtins.permit} />
           </SectionCard>
         </fieldset>
         <div className="flex items-center gap-4">

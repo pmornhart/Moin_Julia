@@ -4,6 +4,8 @@ import {
   parseStreamerConfig,
   STREAMER_KICK_CHANNEL,
   streamerStatusKey,
+  streamerModLogKey,
+  type StreamModLogEntry,
   type KickWebhookEvent,
   type StreamChatMessage,
   type StreamerConfig,
@@ -15,9 +17,25 @@ import {
   fillStreamPlaceholders,
 } from '@moin/shared';
 import type { BotContext, BotModule } from '../../core/types.js';
-import { appCreds, kickEnsureSubscriptions, kickSend, kickStreamInfo, StreamAuthError, twitchSend, twitchStreamInfo, twitchSubscribe, type AppCreds, type StreamInfo } from './api.js';
+import {
+  appCreds,
+  kickBan,
+  kickDeleteMessage,
+  kickEnsureSubscriptions,
+  kickSend,
+  kickStreamInfo,
+  StreamAuthError,
+  twitchBan,
+  twitchDeleteMessage,
+  twitchSend,
+  twitchStreamInfo,
+  twitchSubscribe,
+  type AppCreds,
+  type StreamInfo,
+} from './api.js';
 import { handleChatCommand, timerDue, type QuoteStore, type TimerState } from './commands.js';
 import { fromKick, fromTwitch } from './logic.js';
+import { checkChatMessage, decideAction, warnText, type ModDecision } from './moderation.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
 /**
@@ -45,6 +63,10 @@ interface GuildConn {
   /** Timer-Zustand je „Timername:Plattform“ */
   timers: Map<string, TimerState>;
   streamCache: Map<StreamPlatformId, { at: number; info: StreamInfo | null }>;
+  /** !permit: „plattform:login“ → bis wann */
+  permits: Map<string, number>;
+  /** Letzter Verstoß je „plattform:userId“ */
+  strikes: Map<string, number>;
 }
 
 const STREAM_CACHE_MS = 60_000;
@@ -96,7 +118,7 @@ class StreamerRuntime {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map() };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map() };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -173,10 +195,16 @@ class StreamerRuntime {
     const st = conn.status[msg.platform];
     if (st) st.lastMessageAt = new Date().toISOString();
     for (const [key, t] of conn.timers) if (key.endsWith(`:${msg.platform}`)) t.linesSince++;
+    const verdict = checkChatMessage(msg, conn.config.moderation, conn.permits);
+    if (verdict) {
+      await this.moderate(guildId, msg, decideAction(verdict, msg, conn.config.moderation, conn.strikes));
+      return;
+    }
     const reply = await handleChatCommand(msg, {
       config: conn.config,
       channelName: pc.channel.displayName,
       cooldowns: conn.cooldowns,
+      permits: conn.permits,
       quotes: this.quotes(guildId, msg.platform),
       editor: { save: (commands) => this.saveCommands(guildId, commands) },
       stream: () => this.streamInfo(guildId, msg.platform),
@@ -186,6 +214,41 @@ class StreamerRuntime {
       return null;
     });
     if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  /** Strafe ausführen, Hinweis senden, im Verlauf fürs Dashboard merken */
+  private async moderate(guildId: string, msg: StreamChatMessage, d: ModDecision): Promise<void> {
+    const conn = this.guilds.get(guildId);
+    const pc = conn?.[msg.platform];
+    if (!conn || !pc) return;
+    const { prisma } = this.bot;
+    const broadcaster = pc.channel.platformUserId;
+    const reason = `Moin_Julia: ${d.reason}`;
+    let error: string | undefined;
+    try {
+      if (d.action === 'delete' || d.action === 'warn') {
+        if (msg.platform === 'twitch') await twitchDeleteMessage(prisma, pc.bot, pc.creds, broadcaster, msg.messageId);
+        else await kickDeleteMessage(prisma, pc.bot, pc.creds, msg.messageId);
+      } else {
+        const duration = d.action === 'timeout' ? d.timeoutSec : null;
+        if (msg.platform === 'twitch') await twitchBan(prisma, pc.bot, pc.creds, broadcaster, msg.userId, duration, reason);
+        else await kickBan(prisma, pc.bot, pc.creds, broadcaster, msg.userId, duration, reason);
+      }
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+      this.bot.logger.warn({ guildId, platform: msg.platform, err: error }, 'Streamer-Moderation fehlgeschlagen');
+    }
+    const text = warnText(conn.config.moderation, d, msg.displayName);
+    if (text) await this.send(guildId, msg.platform, text).catch(() => undefined);
+    const entry: StreamModLogEntry = { at: new Date().toISOString(), platform: msg.platform, user: msg.displayName, filter: d.filter, action: d.action, text: msg.text.slice(0, 200), error };
+    const key = streamerModLogKey(guildId);
+    await this.bot.redis
+      .multi()
+      .lpush(key, JSON.stringify(entry))
+      .ltrim(key, 0, 49)
+      .expire(key, 7 * 86_400)
+      .exec()
+      .catch(() => undefined);
   }
 
   private quotes(guildId: string, platform: StreamPlatformId): QuoteStore {

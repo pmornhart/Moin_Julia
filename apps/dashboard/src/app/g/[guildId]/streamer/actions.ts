@@ -5,6 +5,9 @@ import { loadStreamAccounts } from '@moin/db';
 import {
   parseStreamerConfig,
   STREAM_BUILTIN_NAMES,
+  STREAM_MOD_ACTIONS,
+  STREAM_MOD_EXEMPT,
+  STREAM_MOD_FILTERS,
   STREAM_PERMISSIONS,
   STREAM_PLATFORMS,
   STREAM_ROLES,
@@ -34,6 +37,7 @@ export async function saveStreamerSettings(guildId: string, form: FormData): Pro
       commandList: formBool(form, 'builtins.commandList'),
       quotes: formBool(form, 'builtins.quotes'),
       chatEditing: formBool(form, 'builtins.chatEditing'),
+      permit: formBool(form, 'builtins.permit'),
     },
   });
   if (!parsed.success) {
@@ -172,4 +176,50 @@ export async function deleteStreamCounter(guildId: string, name: string): Promis
   await db().streamCounter.deleteMany({ where: { guildId, name } });
   revalidatePath(`/g/${guildId}/streamer/zitate`);
   return { ok: true, message: 'Gelöscht.' };
+}
+
+const pick = <T extends string>(form: FormData, key: string, allowed: readonly T[], fallback: T): T => {
+  const v = formString(form, key);
+  return v && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
+};
+const lines = (form: FormData, key: string) =>
+  String(form.get(key) ?? '')
+    .split(/[\n,]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** S4: Chat-Moderation speichern */
+export async function saveStreamModeration(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins dürfen die Moderation ändern.' };
+  const current = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config).moderation;
+  const filters = Object.fromEntries(
+    STREAM_MOD_FILTERS.map((f) => [
+      f,
+      {
+        ...current[f],
+        enabled: formBool(form, `${f}.enabled`),
+        action: pick(form, `${f}.action`, STREAM_MOD_ACTIONS, current[f].action),
+        timeoutSec: num(form, `${f}.timeoutSec`, current[f].timeoutSec),
+      },
+    ]),
+  ) as unknown as Record<(typeof STREAM_MOD_FILTERS)[number], Record<string, unknown>>;
+  filters.words!.list = lines(form, 'words.list');
+  filters.links!.allow = lines(form, 'links.allow');
+  for (const f of ['caps', 'symbols'] as const) {
+    filters[f]!.minLength = num(form, `${f}.minLength`, current[f].minLength);
+    filters[f]!.percent = num(form, `${f}.percent`, current[f].percent);
+  }
+  filters.repeat!.chars = num(form, 'repeat.chars', current.repeat.chars);
+  filters.repeat!.words = num(form, 'repeat.words', current.repeat.words);
+  filters.length!.max = num(form, 'length.max', current.length.max);
+  const moderation = {
+    enabled: formBool(form, 'enabled'),
+    exempt: pick(form, 'exempt', STREAM_MOD_EXEMPT, current.exempt),
+    warnFirst: formBool(form, 'warnFirst'),
+    warnMessage: String(form.get('warnMessage') ?? '').trim(),
+    permitSec: num(form, 'permitSec', current.permitSec),
+    ...filters,
+  };
+  return savePart(guildId, session.userId, { moderation } as unknown as Partial<StreamerConfig>);
 }

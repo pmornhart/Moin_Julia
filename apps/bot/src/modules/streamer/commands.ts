@@ -12,6 +12,7 @@ import {
   type StreamCommand,
   type StreamerConfig,
 } from '@moin/shared';
+import { grantPermit } from './moderation.js';
 
 /**
  * Streamer-Modus S3: Befehle im Chat. Reine Logik mit eingesteckten Abhängigkeiten (Datenbank, Stream-Infos),
@@ -36,6 +37,8 @@ export interface ChatDeps extends PlaceholderResolvers {
   quotes: QuoteStore;
   editor: CommandEditor;
   cooldowns: Map<string, number>;
+  /** !permit: „plattform:login“ → bis wann ein Link erlaubt ist */
+  permits: Map<string, number>;
   now?: number;
 }
 
@@ -80,6 +83,13 @@ export async function handleChatCommand(msg: StreamChatMessage, deps: ChatDeps):
       const n = Number(cmd.args[0]);
       if (!Number.isInteger(n)) return `So geht's: ${p}delquote Nummer`;
       return (await deps.quotes.remove(n)) ? `🗑️ Zitat #${n} gelöscht.` : `Zitat #${n} gibt es nicht.`;
+    }
+    case 'permit': {
+      if (!b.permit || !isMod) return null;
+      const who = (cmd.args[0] ?? '').replace(/^@/, '');
+      if (!who) return `So geht's: ${p}permit Name`;
+      grantPermit(deps.permits, msg.platform, who, config.moderation.permitSec, now);
+      return `✅ @${who} darf in den nächsten ${config.moderation.permitSec} Sek. einen Link schicken.`;
     }
     case 'addcom':
     case 'editcom':

@@ -18,7 +18,7 @@ Wunsch von Philip (06.12.2026): Julia bekommt einen Streamer-Modus für **Twitch
 | S1 | Planung | BotRix ansehen, Fragen, dieser Plan |
 | S2 | Chat-Verbindung | Twitch (EventSub/IRC) und Kick (offizielle Public API: Senden `POST api.kick.com/public/v1/chat`, Empfangen per Webhook `chat.message.sent`, OAuth 2.1 mit PKCE über `id.kick.com`) ✅ 0.71.0 |
 | S3 | Befehle, Timer, Platzhalter | eigene `!befehle` mit Platzhaltern, Timer-Nachrichten, Zähler, Zitate ✅ 0.72.0 |
-| S4 | Chat-Moderation | Spam-, Link-, Caps-, Wortfilter, Timeouts, `!permit` |
+| S4 | Chat-Moderation | Spam-, Link-, Caps-, Wortfilter, Timeouts, `!permit` ✅ 0.73.0 |
 | S5 | Punkte, Spiele, Giveaways | Treuepunkte fürs Zuschauen, Gamble/Slots/Duell, Verlosungen |
 | S6 | Events im Chat | Danke für Follows, Subs, Raids, Geschenke |
 | S7 | Spotify | siehe Entscheidungen |

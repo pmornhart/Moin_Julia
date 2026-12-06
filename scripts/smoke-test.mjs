@@ -1482,6 +1482,24 @@ check(true, 'API-Limit wieder entfernt');
     await page.getByRole('button', { name: 'Speichern' }).click();
     await page.getByText('Gespeichert').first().waitFor();
   }
+  // S4 Moderation: Wortliste und erlaubte Seiten (Domains werden bereinigt, Unsinn abgelehnt)
+  await page.goto(`${overview}/streamer/moderation`);
+  const allowBefore = await page.locator('textarea[name="links.allow"]').inputValue();
+  await page.locator('textarea[name="words.list"]').fill('Doof\nidiot*');
+  await page.locator('textarea[name="links.allow"]').fill(`${allowBefore}\nhttps://www.Discord.gg/abc`);
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
+  await page.reload();
+  check((await page.locator('textarea[name="words.list"]').inputValue()) === 'doof\nidiot*', 'Streamer: Wortfilter gespeichert');
+  check((await page.locator('textarea[name="links.allow"]').inputValue()).endsWith('\ndiscord.gg'), 'Streamer: erlaubte Seite bereinigt (discord.gg)');
+  await page.locator('textarea[name="links.allow"]').fill('kaputt');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('keine gültige Domain').waitFor();
+  check(true, 'Streamer: ungültige Domain abgelehnt');
+  await page.locator('textarea[name="words.list"]').fill('');
+  await page.locator('textarea[name="links.allow"]').fill(allowBefore);
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText('Gespeichert').first().waitFor();
 }
 
 // Wartungsmodus (Wunsch 13.10.): alle anderen sehen die Wartungsseite, der Instanz-Admin weiter das Dashboard

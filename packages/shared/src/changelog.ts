@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.73.0',
+    date: '2026-12-06',
+    title: 'Streamer-Modus: Chat-Moderation',
+    changes: [
+      { type: 'neu', text: 'Chat-Moderation für Twitch und Kick: verbotene Wörter (mit *), Links mit Freigabe per !permit, GROSSBUCHSTABEN, Sonderzeichen, Spam und lange Nachrichten', link: 'g:streamer/moderation' },
+      { type: 'neu', text: 'Strafen je Filter (löschen, Timeout, Bann), auf Wunsch erst verwarnen; Liste der letzten Eingriffe im Dashboard', link: 'g:streamer/moderation' },
+    ],
+  },
+  {
     version: '0.72.0',
     date: '2026-12-06',
     title: 'Streamer-Modus: eigene Befehle, Timer und Platzhalter',
