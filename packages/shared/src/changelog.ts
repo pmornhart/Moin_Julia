@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.70.4',
+    date: '2026-12-06',
+    title: 'Pakete aktualisiert',
+    changes: [
+      {
+        type: 'besser',
+        text: 'Claude-Anbindung 1.x (neue API-Version 2026-10-21), Next.js 16.4.6 (Sicherheits-Update), Bild-Bibliothek 1.0.13 (opusscript bleibt auf 0.0.8, bis die Sprach-Bibliothek nachzieht)',
+      },
+    ],
+  },
+  {
     version: '0.70.3',
     date: '2026-10-19',
     title: 'Pakete aktualisiert',

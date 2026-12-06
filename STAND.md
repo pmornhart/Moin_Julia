@@ -1,16 +1,17 @@
-# Stand: Moin_Julia (Übergabe 2026-10-24)
+# Stand: Moin_Julia (Übergabe 2026-12-06)
 
 ## Was es ist
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.70.3** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.70.4** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.70.3): Unit 555, Klick 277/277, Seiten 44 × 2.
+- Tests laut letztem Stand (0.70.4): Unit 555, Klick 277/277, Seiten 44 × 2.
 
 ## Zuletzt gemacht
+- 2026-12-06: 0.70.4 Pakete aktualisiert (Issue #1, Runde 2): Claude-SDK 1.x, Next.js 16.4.6, canvas 1.0.13
 - 2026-10-24: Cloud-Start-Hook (`.claude/hooks/skills-cloud.sh`) installiert Philips Skills in Cloud-Sitzungen
 - 2026-10-19: 0.70.3 Pakete aktualisiert (Issue #1); `tsconfig.tsbuildinfo` aus dem Repo entfernt
 - 2026-10-17: 0.70.2 🍼-Knopf zurück (Philip bestätigt am 19.10.: bleibt so); 0.70.1 API-Limit zeigt auch Dollar
@@ -18,7 +19,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- **Keine offenen Wünsche in der Liste** – alle Punkte in `FORTSCHRITT.md` → „Offen“ sind abgehakt. Neue Wünsche dort **ans Ende** anhängen.
+- **Nächster Wunsch: Streamer-Modus** (Twitch/Kick-Chat wie BotRix, BotRix-Import, Spotify, Overlays) – siehe Ende von `FORTSCHRITT.md`. Neue Wünsche dort **ans Ende** anhängen.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.
 - Noch von Philip echt zu testen bzw. zu bestätigen (laut FORTSCHRITT): Julia im echten Sprachkanal (0.60.0), Piper-Dienst auf echtem Server (0.50.0), „App hinzufügen“ (Public Bot im Developer Portal an?), einige ältere „von Philip zu bestätigen“-Punkte (Musik-Quellen, Security-Audit-Standards, Selbstheilung ohne Code-Umschreiben).
 - **Lizenz** ist noch nicht gewählt (keine LICENSE-Datei im Repo).
