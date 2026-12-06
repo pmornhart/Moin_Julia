@@ -44,3 +44,5 @@ Dashboard → 🎮 Chatbot → **Events**. Erst **Events an** und speichern, dan
 ## Tests
 - **Unit:** neu u. a. Abo/Prime/Verlängerung, Sammel-Geschenk ohne doppelte Einzel-Hinweise, anonyme Geschenke, Raid, Bits, alle Kick-Events, Follow-Sperre, Schwelle, Punkte je Geschenk-Abo, Ereignis-Platzhalter.
 - **Klick-Test:** Test ausgeschaltet abgelehnt, Nachricht und Raid-Schwelle gespeichert, Test-Knöpfe nur auf passenden Plattformen, Test auslösen.
+
+- **Gesamt:** Unit 624 (shared 247, bot 368, db 9), Klick-Test 295/295, Seiten 52 × 2.

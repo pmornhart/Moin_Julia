@@ -1536,7 +1536,8 @@ check(true, 'API-Limit wieder entfernt');
   check(true, 'Streamer: Ziehen ohne Teilnehmer gibt Hinweis');
   await page.getByRole('button', { name: 'Beenden' }).click();
   await page.getByRole('button', { name: 'Ja, Beenden' }).click();
-  await page.getByText('Beendet.').waitFor();
+  // Nach dem Beenden tauscht die Seite die Karte gegen das Start-Formular (die Meldung „Beendet.“ ist dann schon weg)
+  await page.getByRole('button', { name: 'Giveaway starten' }).waitFor();
   await page.reload();
   check(await page.getByRole('button', { name: 'Giveaway starten' }).isVisible(), 'Streamer: Giveaway beendet, neues startbar');
   // S6 Events: Nachricht speichern, Test erst nach dem Einschalten, Raid-Schwelle
