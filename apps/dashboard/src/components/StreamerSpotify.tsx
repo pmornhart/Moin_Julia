@@ -59,7 +59,8 @@ function AppCard({ guildId, canEdit, app, callbackUrl }: { guildId: string; canE
         <li>Client-ID und Client-Secret aus den Einstellungen der App hier eintragen.</li>
       </ol>
       <KeepForm action={action} className="grid gap-3">
-        <fieldset disabled={!canEdit || pending} className="grid gap-3 sm:grid-cols-2">
+        {/* key: nach Speichern/Entfernen die Felder mit dem neuen Stand neu aufbauen (die Meldung bleibt) */}
+        <fieldset key={`${app.source}-${app.clientId}`} disabled={!canEdit || pending} className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
             <span className="text-fog-300">Client-ID</span>
             <input name="clientId" defaultValue={app.clientId ?? ''} maxLength={32} autoComplete="off" className="input font-mono" />

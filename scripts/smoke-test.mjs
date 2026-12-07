@@ -1587,7 +1587,11 @@ check(true, 'API-Limit wieder entfernt');
   await page.getByText('Gespeichert –').first().waitFor();
   await page.getByRole('button', { name: 'Eigene App entfernen' }).click();
   await page.getByRole('button', { name: 'Ja, Eigene App entfernen' }).click();
-  await page.getByText('Entfernt.').waitFor();
+  // Die Seite lädt neu: Knopf (mit seiner Meldung) weg, Client-ID-Feld leer
+  const cleared = await page
+    .waitForFunction(() => document.querySelector('input[name="clientId"]')?.value === '' && ![...document.querySelectorAll('button')].some((x) => x.textContent?.includes('Eigene App entfernen')), null, { timeout: 15_000 })
+    .then(() => true, () => false);
+  check(cleared, 'Spotify: eigene App entfernt');
   // Aufräumen
   await page.goto(`${overview}/streamer/punkte`);
   await page.locator('#points\\.enabled').uncheck({ force: true });

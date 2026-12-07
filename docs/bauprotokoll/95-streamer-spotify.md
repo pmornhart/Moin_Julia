@@ -54,3 +54,6 @@ Dashboard → 🎮 Chatbot → **Spotify**.
 ## Tests
 - **Unit:** Link/URI erkennen, `!song` mit Wünschenden, `!sr` per Suche und Link, Pause, doppelt, zu lang, Explicit, Sperrliste, nichts gefunden, Kosten und Rückgabe bei Premium-Fehler, Grenze pro Person, Steuerung nur Mods, Lautstärke, `!queue`, Platzhalter.
 - **Klick-Test:** Redirect-URI sichtbar, falsche Client-ID abgelehnt, App gespeichert (Secret nie im Browser), Verbinden im Demo-Modus gesperrt, Grenzen und Sperrliste gespeichert, eigene App entfernen.
+- **Nebenbei behoben:** Nach „Eigene App entfernen“ stand die alte Client-ID noch im Feld (Felder werden jetzt neu aufgebaut).
+
+- **Gesamt:** Unit 638 (shared 249, bot 380, db 9), Klick-Test 301/301, Seiten 53 × 2.
