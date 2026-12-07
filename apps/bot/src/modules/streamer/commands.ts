@@ -14,6 +14,9 @@ import {
 } from '@moin/shared';
 import { handleEconomyCommand, type GiveawayPort, type PendingDuel, type PointsStore } from './economy.js';
 import { grantPermit } from './moderation.js';
+import { handleSpotifyCommand, type SongRequestBook } from './spotify.js';
+import type { SpotifyPort } from './spotify-api.js';
+import type { SongRequestLogEntry } from '@moin/shared';
 
 /**
  * Streamer-Modus S3: Befehle im Chat. Reine Logik mit eingesteckten Abhängigkeiten (Datenbank, Stream-Infos),
@@ -44,6 +47,8 @@ export interface ChatDeps extends PlaceholderResolvers {
   pointsStore?: PointsStore;
   giveaway?: GiveawayPort;
   duels?: Map<string, PendingDuel>;
+  /** S7: Spotify (ohne = aus) */
+  spotify?: { port: SpotifyPort | null; book: SongRequestBook; log?: (entry: SongRequestLogEntry) => Promise<void> };
   random?: () => number;
   now?: number;
 }
@@ -103,6 +108,11 @@ export async function handleChatCommand(msg: StreamChatMessage, deps: ChatDeps):
       if (!b.chatEditing || !isMod) return null;
       return editCommand(cmd.name, cmd.args, deps);
     default:
+  }
+
+  if (deps.spotify) {
+    const music = await handleSpotifyCommand(msg, cmd, { config, spotify: deps.spotify.port, book: deps.spotify.book, cooldowns: deps.cooldowns, points: deps.pointsStore, log: deps.spotify.log, now });
+    if (music !== undefined) return music;
   }
 
   if (deps.pointsStore) {

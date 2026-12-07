@@ -6,7 +6,8 @@ import { decryptSecret, encryptSecret } from './settings.js';
  * Streamer-Modus: verbundene Twitch-/Kick-Accounts. Tokens liegen verschlüsselt in der Datenbank;
  * entschlüsselt werden sie nur im Bot bzw. beim Verbinden im Dashboard – nie an den Browser.
  */
-export type StreamPlatform = 'twitch' | 'kick';
+/** „spotify“ (S7): das Spotify-Konto des Streamers, Rolle immer „broadcaster“ */
+export type StreamPlatform = 'twitch' | 'kick' | 'spotify';
 export type StreamRole = 'bot' | 'broadcaster';
 
 export interface StreamTokens {

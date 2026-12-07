@@ -19,7 +19,7 @@ const routes = [
   g, `${g}/einstellungen`, `${g}/logging`, `${g}/moderation`, `${g}/moderation/faelle`, `${g}/schutz`,
   `${g}/willkommen`, `${g}/willkommen/panels`, `${g}/tempvoice`, `${g}/tickets`, `${g}/tickets/liste`, `${g}/tickets/panels`,
   `${g}/team`, `${g}/team/stellen`, `${g}/team/probezeit`, `${g}/team/einstellungen`,
-  `${g}/alerts`, `${g}/alerts/verbindungen`, `${g}/streamer`, `${g}/streamer/befehle`, `${g}/streamer/timer`, `${g}/streamer/moderation`, `${g}/streamer/punkte`, `${g}/streamer/giveaways`, `${g}/streamer/events`, `${g}/streamer/zitate`, `${g}/level`, `${g}/level/belohnungen`, `${g}/level/einstellungen`,
+  `${g}/alerts`, `${g}/alerts/verbindungen`, `${g}/streamer`, `${g}/streamer/befehle`, `${g}/streamer/timer`, `${g}/streamer/moderation`, `${g}/streamer/punkte`, `${g}/streamer/giveaways`, `${g}/streamer/events`, `${g}/streamer/spotify`, `${g}/streamer/zitate`, `${g}/level`, `${g}/level/belohnungen`, `${g}/level/einstellungen`,
   `${g}/community`, `${g}/community/vorschlaege`, `${g}/community/giveaways`, `${g}/community/geburtstage`,
   `${g}/julia`, `${g}/julia/modi`, `${g}/julia/profile`, `${g}/julia/verbindung`,
   `${g}/statistiken`, `${g}/statistiken/kanaele`, `${g}/musik`, `${g}/owner`,

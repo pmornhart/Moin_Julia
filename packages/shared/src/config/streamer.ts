@@ -339,6 +339,99 @@ export function fillEventPlaceholders(template: string, e: Pick<StreamEvent, 'am
   return template.replace(/\{(amount|months|tier|recipient)\}/gi, (_m, key: string) => values[key.toLowerCase()] ?? '');
 }
 
+/** S7: Spotify (Konto des Streamers) – !song, Song-Wünsche, Steuerung im Chat */
+export const SPOTIFY_SCOPES = ['user-read-currently-playing', 'user-read-playback-state', 'user-modify-playback-state'] as const;
+
+export const streamSpotifySchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** !song: was läuft gerade */
+    song: z
+      .object({
+        enabled: z.boolean().default(true),
+        message: z.string().trim().min(1).max(300).default('🎵 Gerade läuft: {song} – {artist} {link}'),
+      })
+      .prefault({}),
+    /** !sr Titel oder Spotify-Link: Wunsch in die Warteschlange (braucht Spotify Premium) */
+    requests: z
+      .object({
+        enabled: z.boolean().default(true),
+        permission: z.enum(STREAM_PERMISSIONS).default('everyone'),
+        /** Kosten in Punkten (nur wenn Punkte an sind) */
+        cost: z.number().int().min(0).max(1_000_000).default(0),
+        cooldownSec: z.number().int().min(0).max(3600).default(60),
+        /** Längere Songs werden abgelehnt */
+        maxMinutes: z.number().int().min(1).max(60).default(10),
+        /** Offene Wünsche pro Person */
+        maxPerUser: z.number().int().min(1).max(20).default(3),
+        blockExplicit: z.boolean().default(false),
+        /** Gesperrt: Spotify-Links/IDs oder Wörter in Titel/Künstler */
+        blocked: z.array(z.string().trim().min(1).max(100)).max(200).default([]),
+      })
+      .prefault({}),
+    /** !skip, !pause, !play, !volume */
+    control: z
+      .object({
+        enabled: z.boolean().default(true),
+        permission: z.enum(STREAM_PERMISSIONS).default('mod'),
+      })
+      .prefault({}),
+    /** Bei jedem neuen Song im Chat ansagen (nur wenn du live bist) */
+    announce: z
+      .object({
+        enabled: z.boolean().default(false),
+        message: z.string().trim().min(1).max(300).default('🎵 Jetzt läuft: {song} – {artist}'),
+      })
+      .prefault({}),
+  })
+  .prefault({});
+export type StreamSpotify = z.infer<typeof streamSpotifySchema>;
+
+/** Platzhalter für Spotify-Nachrichten */
+export const SPOTIFY_PLACEHOLDERS: readonly { token: string; help: string }[] = [
+  { token: '{song}', help: 'Titel' },
+  { token: '{artist}', help: 'Künstler' },
+  { token: '{link}', help: 'Spotify-Link' },
+  { token: '{requester}', help: '„gewünscht von …“, wenn es ein Wunsch war' },
+];
+
+export interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: string;
+  url: string;
+  durationMs: number;
+  explicit: boolean;
+}
+
+/** Redis: Song-Wünsche fürs Dashboard (neueste zuerst) */
+export const streamerSongRequestsKey = (guildId: string) => `moin:streamer:sr:${guildId}`;
+export interface SongRequestLogEntry {
+  at: string;
+  platform: StreamPlatformId;
+  user: string;
+  track: string;
+  url: string;
+  /** added = in der Warteschlange, sonst der Grund für die Ablehnung */
+  result: 'added' | 'rejected';
+  reason?: string;
+}
+
+/** Spotify-Platzhalter ersetzen; der Rest läuft danach über fillStreamPlaceholders */
+export function fillSpotifyPlaceholders(template: string, track: Pick<SpotifyTrack, 'name' | 'artists' | 'url'>, requester?: string): string {
+  const values: Record<string, string> = {
+    song: track.name,
+    artist: track.artists,
+    link: track.url,
+    requester: requester ? `(gewünscht von ${requester})` : '',
+  };
+  // Matches: "{song}", "{Artist}" · Rejects: "{songs}", "{count:a}" – https://regex101.com/?regex=%5C%7B(song%7Cartist%7Clink%7Crequester)%5C%7D&flags=gi
+  return template
+    .replace(/\{(song|artist|link|requester)\}/gi, (_m, key: string) => values[key.toLowerCase()] ?? '')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
+
 export const streamerConfigSchema = z.object({
   /** Zeichen vor Befehlen im Chat, z. B. „!“ */
   prefix: z.string().trim().min(1).max(3).default('!'),
@@ -366,6 +459,7 @@ export const streamerConfigSchema = z.object({
   points: streamPointsSchema,
   games: streamGamesSchema,
   events: streamEventsSchema,
+  spotify: streamSpotifySchema,
   commands: z.array(streamCommandSchema).max(300).default([]),
   timers: z.array(streamTimerSchema).max(30).default([]),
 });
@@ -459,7 +553,7 @@ export function findStreamCommand(commands: readonly StreamCommand[], name: stri
 }
 
 /** Eingebaute Befehlsnamen – eigene Befehle dürfen nicht so heißen */
-export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom', 'permit', 'points', 'punkte', 'top', 'give', 'addpoints', 'gamble', 'slots', 'duel', 'accept', 'deny', 'giveaway'] as const;
+export const STREAM_BUILTIN_NAMES = ['ping', 'befehle', 'commands', 'quote', 'zitat', 'addquote', 'delquote', 'addcom', 'editcom', 'delcom', 'permit', 'points', 'punkte', 'top', 'give', 'addpoints', 'gamble', 'slots', 'duel', 'accept', 'deny', 'giveaway', 'song', 'sr', 'queue', 'skip', 'pause', 'play', 'volume'] as const;
 
 /** Platzhalter für die Hilfe im Dashboard (Syntax in geschweiften Klammern) */
 export const STREAM_PLACEHOLDERS: readonly { token: string; help: string }[] = [

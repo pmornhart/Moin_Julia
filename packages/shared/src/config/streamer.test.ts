@@ -126,3 +126,21 @@ describe('Streamer-Events: Einstellungen', () => {
     expect(text).toBe('{user}: 1.500 · 3 · Prime · Bob · {uptime}');
   });
 });
+
+import { fillSpotifyPlaceholders } from './streamer.js';
+
+describe('Streamer-Spotify: Einstellungen', () => {
+  it('ist aus, Wünsche und Steuerung sind vorbereitet', () => {
+    const { spotify } = parseStreamerConfig({});
+    expect(spotify.enabled).toBe(false);
+    expect(spotify.requests.permission).toBe('everyone');
+    expect(spotify.control.permission).toBe('mod');
+    expect(spotify.announce.enabled).toBe(false);
+  });
+
+  it('füllt Song-Platzhalter, ohne Wünschende bleibt kein Loch', () => {
+    const t = { name: 'Song', artists: 'A, B', url: 'https://open.spotify.com/track/x' };
+    expect(fillSpotifyPlaceholders('{song} – {artist} {requester} {link}', t)).toBe('Song – A, B https://open.spotify.com/track/x');
+    expect(fillSpotifyPlaceholders('{Song} {requester}', t, 'Anna')).toBe('Song (gewünscht von Anna)');
+  });
+});

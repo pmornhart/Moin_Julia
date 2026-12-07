@@ -2,7 +2,7 @@
 
 import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
-import { loadStreamAccounts } from '@moin/db';
+import { loadGuildSecrets, loadStreamAccounts, saveGuildSecret } from '@moin/db';
 import {
   parseStreamerConfig,
   STREAM_BUILTIN_NAMES,
@@ -228,6 +228,67 @@ export async function saveStreamModeration(guildId: string, form: FormData): Pro
     ...filters,
   };
   return savePart(guildId, session.userId, { moderation } as unknown as Partial<StreamerConfig>);
+}
+
+// ── S7: Spotify ──────────────────────────────────────────────────────────────
+
+/** Eigene Spotify-App des Servers (Client-ID + Secret); leeres Secret behält das alte */
+export async function saveSpotifyApp(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const clientId = formString(form, 'clientId') ?? '';
+  const secret = formString(form, 'secret') ?? '';
+  // Matches: "0123456789abcdef0123456789abcdef" · Rejects: "abc", "0123456789ABCDEF…" – https://regex101.com/?regex=%5E%5Ba-f0-9%5D%7B32%7D%24
+  if (!/^[a-f0-9]{32}$/.test(clientId)) return { ok: false, message: 'Die Client-ID hat 32 Zeichen (0–9, a–f).' };
+  const own = await loadGuildSecrets(db(), guildId);
+  const useSecret = secret || own.spotifyClientSecret || '';
+  if (!/^[a-f0-9]{32}$/.test(useSecret)) return { ok: false, message: 'Das Client-Secret hat 32 Zeichen (0–9, a–f).' };
+  await saveGuildSecret(db(), guildId, 'spotifyClientId', clientId, session.userId);
+  await saveGuildSecret(db(), guildId, 'spotifyClientSecret', useSecret, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/spotify`);
+  return { ok: true, message: 'Gespeichert. Jetzt das Spotify-Konto verbinden.' };
+}
+
+export async function clearSpotifyApp(guildId: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  await saveGuildSecret(db(), guildId, 'spotifyClientId', null, session.userId);
+  await saveGuildSecret(db(), guildId, 'spotifyClientSecret', null, session.userId);
+  revalidatePath(`/g/${guildId}/streamer/spotify`);
+  return { ok: true, message: 'Entfernt.' };
+}
+
+/** Spotify-Konto trennen (Spotify kennt kein Zurückziehen per API – in den Kontoeinstellungen geht es zusätzlich) */
+export async function disconnectSpotify(guildId: string): Promise<ActionResult> {
+  const { canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  await db().streamAccount.deleteMany({ where: { guildId, platform: 'spotify' } });
+  await publishConfig({ type: 'module-config', guildId, moduleId: 'streamer' });
+  revalidatePath(`/g/${guildId}/streamer/spotify`);
+  return { ok: true, message: 'Getrennt.' };
+}
+
+export async function saveStreamSpotify(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins dürfen Spotify einstellen.' };
+  const current = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config).spotify;
+  const spotify = {
+    enabled: formBool(form, 'enabled'),
+    song: { enabled: formBool(form, 'song.enabled'), message: formString(form, 'song.message') ?? current.song.message },
+    requests: {
+      enabled: formBool(form, 'requests.enabled'),
+      permission: pick(form, 'requests.permission', STREAM_PERMISSIONS, current.requests.permission),
+      cost: num(form, 'requests.cost', current.requests.cost),
+      cooldownSec: num(form, 'requests.cooldownSec', current.requests.cooldownSec),
+      maxMinutes: num(form, 'requests.maxMinutes', current.requests.maxMinutes),
+      maxPerUser: num(form, 'requests.maxPerUser', current.requests.maxPerUser),
+      blockExplicit: formBool(form, 'requests.blockExplicit'),
+      blocked: lines(form, 'requests.blocked'),
+    },
+    control: { enabled: formBool(form, 'control.enabled'), permission: pick(form, 'control.permission', STREAM_PERMISSIONS, current.control.permission) },
+    announce: { enabled: formBool(form, 'announce.enabled'), message: formString(form, 'announce.message') ?? current.announce.message },
+  };
+  return savePart(guildId, session.userId, { spotify } as unknown as Partial<StreamerConfig>);
 }
 
 // ── S6: Ereignisse ───────────────────────────────────────────────────────────

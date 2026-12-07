@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.77.0',
+    date: '2026-12-07',
+    title: 'Chatbot: Spotify',
+    changes: [
+      { type: 'neu', text: 'Spotify-Konto verbinden (eigene Spotify-App pro Server, Anleitung auf der Seite)', link: 'g:streamer/spotify' },
+      { type: 'neu', text: '!song zeigt den laufenden Song, !sr Titel oder Spotify-Link wünscht einen Song (mit Pause, Höchstlänge, Sperrliste, Grenze pro Person und auf Wunsch Kosten in Punkten), !queue zeigt die nächsten drei', link: 'g:streamer/spotify' },
+      { type: 'neu', text: 'Steuerung im Chat für Mods: !skip, !pause, !play, !volume – und auf Wunsch eine Ansage bei jedem neuen Song', link: 'g:streamer/spotify' },
+    ],
+  },
+  {
     version: '0.76.0',
     date: '2026-12-07',
     title: 'Chatbot: Events im Chat',

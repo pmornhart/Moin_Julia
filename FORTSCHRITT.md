@@ -176,7 +176,7 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] S4 Chat-Moderation → **0.73.0**, siehe [91-streamer-moderation.md](docs/bauprotokoll/91-streamer-moderation.md)
   - [x] S5 Punkte, Chat-Spiele, Giveaways → **0.75.0**, siehe [93-streamer-punkte.md](docs/bauprotokoll/93-streamer-punkte.md)
   - [x] S6 Events im Chat → **0.76.0**, siehe [94-streamer-events.md](docs/bauprotokoll/94-streamer-events.md)
-  - [ ] S7 Spotify
+  - [x] S7 Spotify → **0.77.0** (Overlay „Läuft gerade“ kommt mit S8), siehe [95-streamer-spotify.md](docs/bauprotokoll/95-streamer-spotify.md)
   - [ ] S8 Overlays für OBS
   - [ ] S9 BotRix-Import (über Philips PC)
   - [ ] S10 Julia im Stream-Chat, Gesamttest

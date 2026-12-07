@@ -18,7 +18,7 @@ export default async function StreamerPage({ params, searchParams }: { params: P
   // Nur die Anzeige-Daten – Tokens verlassen den Server nie
   const config = parseStreamerConfig(row.config);
   const [accounts, status, callback, webhook, twitchApp, kickApp] = await Promise.all([
-    db().streamAccount.findMany({ where: { guildId }, select: { platform: true, role: true, login: true, displayName: true, updatedAt: true } }),
+    db().streamAccount.findMany({ where: { guildId, platform: { in: [...STREAM_PLATFORMS] } }, select: { platform: true, role: true, login: true, displayName: true, updatedAt: true } }),
     cacheGet<StreamerStatus>(streamerStatusKey(guildId)),
     streamerCallbackUrl(),
     kickWebhookUrl(),

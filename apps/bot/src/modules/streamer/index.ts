@@ -6,6 +6,9 @@ import {
   streamerStatusKey,
   streamerModLogKey,
   streamerEventLogKey,
+  streamerSongRequestsKey,
+  fillSpotifyPlaceholders,
+  type SongRequestLogEntry,
   STREAM_EVENT_KINDS,
   type StreamEvent,
   type StreamEventKind,
@@ -43,6 +46,8 @@ import { fromKick, fromTwitch } from './logic.js';
 import { checkChatMessage, decideAction, warnText, type ModDecision } from './moderation.js';
 import { activeViewers, handleGiveawayKeyword, intervalPoints, type GiveawayPort, type OpenGiveaway, type PendingDuel, type PointsStore, type ViewerRef } from './economy.js';
 import { cheerFromChat, fromKickEvent, fromTwitchFollow, fromTwitchNotification, isRepeatFollow, KICK_EVENT_TYPES, planEvent, testEvent, type TwitchChatNotification } from './events.js';
+import { SongRequestBook } from './spotify.js';
+import { spotifyCreds, spotifyPort, type SpotifyPort } from './spotify-api.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
 /**
@@ -85,6 +90,11 @@ interface GuildConn {
   giveawayCache?: { at: number; value: OpenGiveaway | null };
   /** S6: schon bedankte Follows */
   follows: Map<string, number>;
+  /** S7: Spotify des Streamers (null = nicht verbunden) */
+  spotify: SpotifyPort | null;
+  songs: SongRequestBook;
+  /** Zuletzt gesehener Song (für die Ansage und erledigte Wünsche) */
+  lastTrackId?: string;
 }
 
 const STREAM_CACHE_MS = 60_000;
@@ -111,6 +121,7 @@ class StreamerRuntime {
     this.timerLoop = setInterval(() => {
       void this.runTimers().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Timer fehlgeschlagen'));
       void this.runPoints().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Punkte fehlgeschlagen'));
+      void this.runSpotify().catch((e: unknown) => this.bot.logger.warn({ err: e }, 'Streamer-Spotify fehlgeschlagen'));
     }, 30_000);
   }
 
@@ -129,11 +140,16 @@ class StreamerRuntime {
   async sync(guildId: string): Promise<void> {
     const enabled = await this.bot.modules.isEnabled(guildId, 'streamer');
     const config = await this.bot.modules.config(guildId, 'streamer', parseStreamerConfig);
-    const accounts = enabled ? await loadStreamAccounts(this.bot.prisma, guildId) : [];
+    const all = enabled ? await loadStreamAccounts(this.bot.prisma, guildId) : [];
+    const accounts = all.filter((a) => a.platform !== 'spotify');
+    const spotifyAccount = all.find((a) => a.platform === 'spotify');
+    const spotifyAppCreds = spotifyAccount && config.spotify.enabled ? await spotifyCreds(this.bot.prisma, guildId) : null;
+    const spotify = spotifyAccount && spotifyAppCreds ? spotifyPort(this.bot.prisma, spotifyAccount, spotifyAppCreds) : null;
     const signature = JSON.stringify([enabled, config.platforms, config.events.enabled, accounts.map((a) => [a.platform, a.role, a.platformUserId, a.id])]);
     const existing = this.guilds.get(guildId);
     if (existing?.signature === signature) {
       existing.config = config;
+      existing.spotify = spotify;
       return;
     }
     existing?.twitch?.socket?.stop();
@@ -143,7 +159,7 @@ class StreamerRuntime {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now(), follows: existing?.follows ?? new Map() };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now(), follows: existing?.follows ?? new Map(), spotify, songs: existing?.songs ?? new SongRequestBook(), lastTrackId: existing?.lastTrackId };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -298,6 +314,7 @@ class StreamerRuntime {
       pointsStore: points,
       giveaway,
       duels: conn.duels,
+      spotify: { port: conn.spotify, book: conn.songs, log: (entry) => this.logSongRequest(guildId, entry) },
       points: () => points.balance(msg.platform, msg.userId),
       quotes: this.quotes(guildId, msg.platform),
       editor: { save: (commands) => this.saveCommands(guildId, commands) },
@@ -308,6 +325,38 @@ class StreamerRuntime {
       return null;
     });
     if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  // ── S7: Spotify ───────────────────────────────────────────────────────────
+
+  private async logSongRequest(guildId: string, entry: SongRequestLogEntry): Promise<void> {
+    const key = streamerSongRequestsKey(guildId);
+    await this.bot.redis
+      .multi()
+      .lpush(key, JSON.stringify(entry))
+      .ltrim(key, 0, 49)
+      .expire(key, 7 * 86_400)
+      .exec()
+      .catch(() => undefined);
+  }
+
+  /** Alle 30 Sekunden: neuer Song? → Wunsch als erledigt merken und auf Wunsch im Chat ansagen */
+  private async runSpotify(): Promise<void> {
+    for (const [guildId, conn] of this.guilds) {
+      const sp = conn.config.spotify;
+      if (!conn.spotify || !sp.enabled || (!sp.announce.enabled && conn.songs.size === 0)) continue;
+      const now = await conn.spotify.current().catch(() => null);
+      if (!now || now.track.id === conn.lastTrackId) continue;
+      const first = conn.lastTrackId === undefined;
+      conn.lastTrackId = now.track.id;
+      const by = conn.songs.nowPlaying(now.track.id);
+      if (first || !now.playing || !sp.announce.enabled) continue;
+      for (const platform of ['twitch', 'kick'] as const) {
+        if (!conn[platform] || conn.status[platform]?.state !== 'connected') continue;
+        if (!(await this.streamInfo(guildId, platform).catch(() => null))) continue;
+        await this.send(guildId, platform, fillSpotifyPlaceholders(sp.announce.message, now.track, by?.displayName)).catch(() => undefined);
+      }
+    }
   }
 
   // ── S6: Ereignisse ────────────────────────────────────────────────────────
