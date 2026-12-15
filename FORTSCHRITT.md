@@ -181,3 +181,9 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [ ] S9 BotRix-Import (über Philips PC)
   - [ ] S10 Julia im Stream-Chat, Gesamttest
 - [x] **Zwei getrennte Modi (Wunsch Philip, 06.12., auf Wunsch vorgezogen):** → **0.74.0**, siehe [92-zwei-modi.md](docs/bauprotokoll/92-zwei-modi.md). Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus.
+- [ ] **Apple Music statt/neben Spotify (Wunsch Philip, 15.12.):** „Sorge dafür, dass das Ganze mit Apple Music geht.“ Stand der Prüfung:
+  - Apple bietet anders als Spotify **keine Schnittstelle für „läuft gerade“ und keine Fernsteuerung** (Warteschlange, Überspringen, Lautstärke) des Apple-Music-Programms.
+  - Die Apple Music API kennt nur „zuletzt gespielt“ (verzögert, ungenau). Dazu kommen Suche und Wiedergabelisten in der Mediathek. Dafür braucht es ein Apple-Developer-Konto (99 $/Jahr).
+  - Machbarer Weg: ein kleines **Hilfsprogramm auf dem Stream-PC**. Unter Windows liest es über die Windows-Mediensteuerung (SMTC) aus, was in Apple Music läuft, und kann Pause, Weiter und Überspringen. Das klappt auch mit Spotify-Desktop, YouTube Music usw. Damit gehen `!song`, das Overlay „Läuft gerade“, die Ansage und `!skip`/`!pause`/`!play`.
+  - Song-Wünsche (`!sr`) gehen bei Apple Music nur über eine Wunsch-Wiedergabeliste in seiner Mediathek, die er abspielt (Apple-Developer-Konto nötig), nicht direkt in die Warteschlange.
+  - Offene Fragen an Philip: Windows oder Mac? Apple-Developer-Konto vorhanden? Vorziehen oder am Ende?
