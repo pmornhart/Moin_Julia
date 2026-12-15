@@ -432,6 +432,42 @@ export function fillSpotifyPlaceholders(template: string, track: Pick<SpotifyTra
     .trim();
 }
 
+/**
+ * Anbindung an MoinBeats (eigene Musik-Webseite für Streamer): Musik-Befehle wie !sr, !song, !queue
+ * gehen dorthin, MoinBeats antwortet, Julia schreibt die Antwort in den Chat. Der Schlüssel liegt verschlüsselt bei den Server-Schlüsseln.
+ */
+export const streamMoinBeatsSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** Adresse von MoinBeats, z. B. http://192.168.1.60:3100 */
+    url: z.string().trim().max(300).default(''),
+  })
+  .prefault({});
+
+export type StreamMoinBeats = z.infer<typeof streamMoinBeatsSchema>;
+
+/*
+ * Adresse von MoinBeats (http/https, ohne Pfad-Schrägstrich am Ende).
+ * Matches: "http://192.168.1.60:3100", "https://musik.example.de/"
+ * Rejects: "ftp://x", "192.168.1.60:3100", "javascript:alert(1)"
+ * https://regex101.com/?regex=%5Ehttps%3F%3A%5C%2F%5C%2F%5B%5E%5Cs%2F%3F%23%5D%2B(%3F%3A%5C%2F%5B%5E%5Cs%3F%23%5D*)%3F%24
+ */
+const MOINBEATS_URL = /^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/;
+
+/*
+ * Schrägstriche am Ende.
+ * Matches: "http://x/" (das "/"), "http://x//"
+ * Rejects: "http://x"
+ * https://regex101.com/?regex=%5C%2F%2B%24
+ */
+const TRAILING_SLASHES = /\/+$/;
+
+/** Prüft und vereinheitlicht die MoinBeats-Adresse (null = ungültig) */
+export function normalizeMoinBeatsUrl(raw: string): string | null {
+  const url = raw.trim().replace(TRAILING_SLASHES, '');
+  return MOINBEATS_URL.test(url) ? url : null;
+}
+
 export const streamerConfigSchema = z.object({
   /** Zeichen vor Befehlen im Chat, z. B. „!“ */
   prefix: z.string().trim().min(1).max(3).default('!'),
@@ -460,6 +496,7 @@ export const streamerConfigSchema = z.object({
   games: streamGamesSchema,
   events: streamEventsSchema,
   spotify: streamSpotifySchema,
+  moinbeats: streamMoinBeatsSchema,
   commands: z.array(streamCommandSchema).max(300).default([]),
   timers: z.array(streamTimerSchema).max(30).default([]),
 });

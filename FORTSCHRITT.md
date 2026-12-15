@@ -181,13 +181,15 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [ ] S9 BotRix-Import (über Philips PC)
   - [ ] S10 Julia im Stream-Chat, Gesamttest
 - [x] **Zwei getrennte Modi (Wunsch Philip, 06.12., auf Wunsch vorgezogen):** → **0.74.0**, siehe [92-zwei-modi.md](docs/bauprotokoll/92-zwei-modi.md). Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus.
-- [ ] **Apple Music statt/neben Spotify (Wunsch Philip, 15.12.):** „Sorge dafür, dass das Ganze mit Apple Music geht.“ Stand der Prüfung:
+- [x] **Apple Music statt/neben Spotify (Wunsch Philip, 15.12.):** erledigt über **MoinBeats** + Anbindung **0.78.0**. „Sorge dafür, dass das Ganze mit Apple Music geht.“ Stand der Prüfung:
   - Apple bietet anders als Spotify **keine Schnittstelle für „läuft gerade“ und keine Fernsteuerung** (Warteschlange, Überspringen, Lautstärke) des Apple-Music-Programms.
   - Die Apple Music API kennt nur „zuletzt gespielt“ (verzögert, ungenau). Dazu kommen Suche und Wiedergabelisten in der Mediathek. Dafür braucht es ein Apple-Developer-Konto (99 $/Jahr).
   - Machbarer Weg: ein kleines **Hilfsprogramm auf dem Stream-PC**. Unter Windows liest es über die Windows-Mediensteuerung (SMTC) aus, was in Apple Music läuft, und kann Pause, Weiter und Überspringen. Das klappt auch mit Spotify-Desktop, YouTube Music usw. Damit gehen `!song`, das Overlay „Läuft gerade“, die Ansage und `!skip`/`!pause`/`!play`.
   - Song-Wünsche (`!sr`) gehen bei Apple Music nur über eine Wunsch-Wiedergabeliste in seiner Mediathek, die er abspielt (Apple-Developer-Konto nötig), nicht direkt in die Warteschlange.
   - **Philips Antworten (15.12.):** Windows; mit Wunsch-Playlist (Apple-Developer-Konto); **vorziehen**. Dazu: der Musik-Helfer soll eine eigene kleine App mit Fenster sein, in der er Julia per Prompt Musikwünsche geben kann („spiel was Ruhiges“).
   - **Neu (15.12.):** Das Musik-Ding wird ein **eigenes Projekt mit eigenem Repo** (Name-Vorschlag: **MoinBeats**): Windows-App + Webseite, Spotify und Apple Music, alle Song-Befehle (wie bei seinem bisherigen Tool), KI-DJ per Prompt. Moin_Julia bekommt danach nur eine Anbindung. Philip legt das Repo an, dann geht es dort weiter.
-  - [ ] A1 Musik-Helfer-App für Windows + Umschalter Spotify/Apple Music (`!song`, Ansage, `!skip`/`!pause`/`!play` über den Helfer)
-  - [ ] A2 Song-Wünsche mit Apple Music (Wunsch-Playlist über die Apple Music API)
-  - [ ] A3 KI-DJ: Prompt in der App (und `!dj` im Chat) – Julia sucht passende Songs aus
+  - [x] A1 Musik-Helfer-App für Windows + Umschalter Spotify/Apple Music (`!song`, Ansage, `!skip`/`!pause`/`!play` über den Helfer)
+  - [x] A2 Song-Wünsche mit Apple Music (Wunsch-Playlist über die Apple Music API)
+  - [x] A3 KI-DJ: Prompt in der App (und `!dj` im Chat) – Julia sucht passende Songs aus → in MoinBeats gebaut (B9)
+  - [x] **MoinBeats gebaut** im eigenen Repo [pmornhart/MoinBeats](https://github.com/pmornhart/MoinBeats) (Webseite, alle Musik-Anbieter, Chat-Bot, KI-DJ, Overlays, Proxmox/Docker, Update). A1 = MoinBeats B8 (Desktop-Helfer für Windows über die Windows-Mediensteuerung), A2 = B5 (Apple Music mit MusicKit, Song-Wünsche direkt im MoinBeats-Player statt Wunsch-Playlist).
+  - [x] **Anbindung in Moin_Julia** → **0.78.0**, siehe [96-moinbeats.md](docs/bauprotokoll/96-moinbeats.md): Chatbot → Spotify → MoinBeats; Julia reicht Musik-Befehle an MoinBeats weiter.

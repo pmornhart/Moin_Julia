@@ -1,8 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { SPOTIFY_PLACEHOLDERS, STREAM_PERMISSION_LABELS, STREAM_PERMISSIONS, STREAM_PLATFORM_LABELS, type SongRequestLogEntry, type StreamPermission, type StreamSpotify } from '@moin/shared';
-import { clearSpotifyApp, disconnectSpotify, saveSpotifyApp, saveStreamSpotify } from '@/app/g/[guildId]/streamer/actions';
+import { SPOTIFY_PLACEHOLDERS, STREAM_PERMISSION_LABELS, STREAM_PERMISSIONS, STREAM_PLATFORM_LABELS, type SongRequestLogEntry, type StreamMoinBeats, type StreamPermission, type StreamSpotify } from '@moin/shared';
+import { clearSpotifyApp, disconnectSpotify, saveMoinBeats, saveSpotifyApp, saveStreamSpotify, testMoinBeats } from '@/app/g/[guildId]/streamer/actions';
 import type { ActionResult } from '@/app/g/[guildId]/actions';
 import { ActionButton } from './ActionButton';
 import { NumberField, SectionCard, ToggleRow } from './FormParts';
@@ -128,6 +128,45 @@ function RequestLog({ log }: { log: SongRequestLogEntry[] }) {
 }
 
 /** S7: Spotify im Chat – !song, Song-Wünsche, Steuerung, Ansage (Vorbild BotRix) */
+function MoinBeatsCard({ guildId, canEdit, moinbeats, hasToken }: { guildId: string; canEdit: boolean; moinbeats: StreamMoinBeats; hasToken: boolean }) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>((_p, form) => saveMoinBeats(guildId, form), null);
+  return (
+    <SectionCard
+      title="🎧 MoinBeats (eigene Musik-Webseite)"
+      description="Statt Spotify: Julia gibt die Musik-Befehle (!sr, !song, !queue, !skip …) an deine MoinBeats-Seite weiter. MoinBeats spielt YouTube, SoundCloud, Spotify und mehr und antwortet hier im Chat."
+    >
+      <ol className="grid list-decimal gap-1 pl-5 text-sm text-fog-300">
+        <li>
+          In MoinBeats unter <b>Chat &amp; Befehle → Moin_Julia</b> die Anbindung einschalten.
+        </li>
+        <li>Adresse und Schlüssel von dort hier eintragen, speichern, „Verbindung testen“.</li>
+      </ol>
+      <KeepForm action={action} className="grid gap-3">
+        <fieldset key={`${moinbeats.enabled}-${moinbeats.url}-${hasToken}`} disabled={!canEdit || pending} className="grid gap-3">
+          <ToggleRow name="moinbeats.enabled" label="MoinBeats an" description="Befehle, die MoinBeats kennt, beantwortet MoinBeats – alles andere bleibt bei Julia." defaultChecked={moinbeats.enabled} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              <span className="text-fog-300">Adresse</span>
+              <input id="moinbeats-url" name="url" defaultValue={moinbeats.url} placeholder="http://192.168.1.50:3100" maxLength={300} autoComplete="off" className="input font-mono" />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-fog-300">Schlüssel</span>
+              <input id="moinbeats-token" name="token" type="password" placeholder={hasToken ? '•••• gespeichert (leer lassen = behalten)' : 'mb_…'} maxLength={200} autoComplete="off" className="input font-mono" />
+            </label>
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn-primary" disabled={!canEdit || pending}>
+            {pending ? 'Speichere …' : 'MoinBeats speichern'}
+          </button>
+          <ActionButton label="Verbindung testen" disabled={!canEdit || !moinbeats.url || !hasToken} run={() => testMoinBeats(guildId)} />
+          <Notice state={state} />
+        </div>
+      </KeepForm>
+    </SectionCard>
+  );
+}
+
 export function StreamSpotifyEditor({
   guildId,
   canEdit,
@@ -138,6 +177,8 @@ export function StreamSpotifyEditor({
   account,
   callbackUrl,
   log,
+  moinbeats,
+  hasMoinBeatsToken,
 }: {
   guildId: string;
   canEdit: boolean;
@@ -148,10 +189,13 @@ export function StreamSpotifyEditor({
   account: { name: string; premium: boolean } | null;
   callbackUrl: string;
   log: SongRequestLogEntry[];
+  moinbeats: StreamMoinBeats;
+  hasMoinBeatsToken: boolean;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>((_p, form) => saveStreamSpotify(guildId, form), null);
   return (
     <div className="grid max-w-4xl gap-6">
+      <MoinBeatsCard guildId={guildId} canEdit={canEdit} moinbeats={moinbeats} hasToken={hasMoinBeatsToken} />
       <AppCard guildId={guildId} canEdit={canEdit} app={app} callbackUrl={callbackUrl} />
       <AccountCard guildId={guildId} canEdit={canEdit} hasApp={!!app.source} account={account} />
       <KeepForm action={action} className="grid gap-6">

@@ -22,6 +22,7 @@ import {
   type StreamerConfig,
   type StreamPlatformId,
   type StreamRoleId,
+  normalizeMoinBeatsUrl,
 } from '@moin/shared';
 import { requireGuildAccess } from '@/lib/access';
 import { db } from '@/lib/db';
@@ -256,6 +257,49 @@ export async function clearSpotifyApp(guildId: string): Promise<ActionResult> {
   await saveGuildSecret(db(), guildId, 'spotifyClientSecret', null, session.userId);
   revalidatePath(`/g/${guildId}/streamer/spotify`);
   return { ok: true, message: 'Entfernt.' };
+}
+
+/** MoinBeats-Anbindung speichern: Adresse in den Einstellungen, Schlüssel verschlüsselt */
+export async function saveMoinBeats(guildId: string, form: FormData): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const enabled = formBool(form, 'moinbeats.enabled');
+  const rawUrl = formString(form, 'url') ?? '';
+  const token = formString(form, 'token') ?? '';
+  const url = rawUrl ? (normalizeMoinBeatsUrl(rawUrl) ?? '') : '';
+  if (rawUrl && !url) return { ok: false, message: 'Die Adresse muss mit http:// oder https:// beginnen, z. B. http://192.168.1.50:3100' };
+  const own = await loadGuildSecrets(db(), guildId);
+  const useToken = token || own.moinbeatsToken || '';
+  if (enabled && !url) return { ok: false, message: 'Zum Einschalten fehlt die Adresse von MoinBeats.' };
+  if (enabled && !useToken) return { ok: false, message: 'Zum Einschalten fehlt der Schlüssel aus MoinBeats (Chat & Befehle → Moin_Julia).' };
+  if (token) await saveGuildSecret(db(), guildId, 'moinbeatsToken', token, session.userId);
+  const result = await savePart(guildId, session.userId, { moinbeats: { enabled, url } });
+  if (!result.ok) return result;
+  revalidatePath(`/g/${guildId}/streamer/spotify`);
+  return { ok: true, message: enabled ? 'Gespeichert. Musik-Befehle laufen jetzt über MoinBeats.' : 'Gespeichert (aus).' };
+}
+
+/** Verbindung zu MoinBeats prüfen und Version + laufenden Song melden */
+export async function testMoinBeats(guildId: string): Promise<ActionResult> {
+  const { canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const { url } = parseStreamerConfig((await getModuleRow(guildId, 'streamer')).config).moinbeats;
+  const own = await loadGuildSecrets(db(), guildId);
+  if (!url || !own.moinbeatsToken) return { ok: false, message: 'Erst Adresse und Schlüssel speichern.' };
+  try {
+    const response = await fetch(`${url}/api/ext/status`, {
+      headers: { authorization: `Bearer ${own.moinbeatsToken}` },
+      signal: AbortSignal.timeout(5000),
+      cache: 'no-store',
+    });
+    if (response.status === 401) return { ok: false, message: 'MoinBeats lehnt den Schlüssel ab. Ist die Anbindung dort an und der Schlüssel aktuell?' };
+    if (!response.ok) return { ok: false, message: `MoinBeats antwortet mit Fehler ${response.status}.` };
+    const status = (await response.json()) as { version?: string; now?: { title?: string; artist?: string } | null };
+    const playing = status.now?.title ? ` Läuft gerade: ${status.now.title}${status.now.artist ? ` – ${status.now.artist}` : ''}.` : ' Gerade läuft nichts.';
+    return { ok: true, message: `Verbunden mit MoinBeats ${status.version ?? ''}.${playing}` };
+  } catch {
+    return { ok: false, message: 'MoinBeats ist nicht erreichbar. Stimmt die Adresse und läuft MoinBeats?' };
+  }
 }
 
 /** Spotify-Konto trennen (Spotify kennt kein Zurückziehen per API – in den Kontoeinstellungen geht es zusätzlich) */

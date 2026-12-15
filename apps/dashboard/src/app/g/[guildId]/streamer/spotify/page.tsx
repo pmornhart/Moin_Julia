@@ -41,6 +41,8 @@ export default async function StreamSpotifyPage({ params, searchParams }: { para
         account={account ? { name: account.displayName, premium: account.login === 'premium' } : null}
         callbackUrl={callback}
         log={log}
+        moinbeats={config.moinbeats}
+        hasMoinBeatsToken={!!own?.moinbeatsToken}
       />
     </>
   );

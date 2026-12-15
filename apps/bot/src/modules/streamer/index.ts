@@ -1,6 +1,7 @@
 import type { Redis } from 'ioredis';
-import { loadStreamAccounts, type LoadedStreamAccount } from '@moin/db';
+import { loadGuildSecrets, loadStreamAccounts, type LoadedStreamAccount } from '@moin/db';
 import {
+  normalizeMoinBeatsUrl,
   parseStreamerConfig,
   STREAMER_KICK_CHANNEL,
   streamerStatusKey,
@@ -47,6 +48,7 @@ import { checkChatMessage, decideAction, warnText, type ModDecision } from './mo
 import { activeViewers, handleGiveawayKeyword, intervalPoints, type GiveawayPort, type OpenGiveaway, type PendingDuel, type PointsStore, type ViewerRef } from './economy.js';
 import { cheerFromChat, fromKickEvent, fromTwitchFollow, fromTwitchNotification, isRepeatFollow, KICK_EVENT_TYPES, planEvent, testEvent, type TwitchChatNotification } from './events.js';
 import { SongRequestBook } from './spotify.js';
+import { moinbeatsPort, type MoinBeatsPort } from './moinbeats.js';
 import { spotifyCreds, spotifyPort, type SpotifyPort } from './spotify-api.js';
 import { TwitchEventSocket } from './twitch-ws.js';
 
@@ -92,6 +94,8 @@ interface GuildConn {
   follows: Map<string, number>;
   /** S7: Spotify des Streamers (null = nicht verbunden) */
   spotify: SpotifyPort | null;
+  /** MoinBeats (null = aus) */
+  moinbeats: MoinBeatsPort | null;
   songs: SongRequestBook;
   /** Zuletzt gesehener Song (für die Ansage und erledigte Wünsche) */
   lastTrackId?: string;
@@ -145,11 +149,13 @@ class StreamerRuntime {
     const spotifyAccount = all.find((a) => a.platform === 'spotify');
     const spotifyAppCreds = spotifyAccount && config.spotify.enabled ? await spotifyCreds(this.bot.prisma, guildId) : null;
     const spotify = spotifyAccount && spotifyAppCreds ? spotifyPort(this.bot.prisma, spotifyAccount, spotifyAppCreds) : null;
+    const moinbeats = enabled ? await this.moinbeats(guildId, config) : null;
     const signature = JSON.stringify([enabled, config.platforms, config.events.enabled, accounts.map((a) => [a.platform, a.role, a.platformUserId, a.id])]);
     const existing = this.guilds.get(guildId);
     if (existing?.signature === signature) {
       existing.config = config;
       existing.spotify = spotify;
+      existing.moinbeats = moinbeats;
       return;
     }
     existing?.twitch?.socket?.stop();
@@ -159,7 +165,7 @@ class StreamerRuntime {
       await this.bot.redis.del(streamerStatusKey(guildId)).catch(() => undefined);
       return;
     }
-    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now(), follows: existing?.follows ?? new Map(), spotify, songs: existing?.songs ?? new SongRequestBook(), lastTrackId: existing?.lastTrackId };
+    const conn: GuildConn = { signature, config, status: {}, cooldowns: new Map(), timers: existing?.timers ?? new Map(), streamCache: new Map(), permits: existing?.permits ?? new Map(), strikes: existing?.strikes ?? new Map(), seen: existing?.seen ?? new Map(), earned: existing?.earned ?? new Map(), duels: existing?.duels ?? new Map(), lastPointsAt: existing?.lastPointsAt ?? Date.now(), follows: existing?.follows ?? new Map(), spotify, moinbeats, songs: existing?.songs ?? new SongRequestBook(), lastTrackId: existing?.lastTrackId };
     this.guilds.set(guildId, conn);
     for (const platform of ['twitch', 'kick'] as const) {
       if (!config.platforms[platform]) {
@@ -315,6 +321,7 @@ class StreamerRuntime {
       giveaway,
       duels: conn.duels,
       spotify: { port: conn.spotify, book: conn.songs, log: (entry) => this.logSongRequest(guildId, entry) },
+      moinbeats: conn.moinbeats,
       points: () => points.balance(msg.platform, msg.userId),
       quotes: this.quotes(guildId, msg.platform),
       editor: { save: (commands) => this.saveCommands(guildId, commands) },
@@ -325,6 +332,14 @@ class StreamerRuntime {
       return null;
     });
     if (reply) await this.send(guildId, msg.platform, reply, msg.messageId).catch(() => undefined);
+  }
+
+  /** MoinBeats-Anbindung: Adresse aus den Einstellungen, Schlüssel aus den Server-Schlüsseln */
+  private async moinbeats(guildId: string, config: StreamerConfig): Promise<MoinBeatsPort | null> {
+    if (!config.moinbeats.enabled) return null;
+    const url = normalizeMoinBeatsUrl(config.moinbeats.url);
+    const token = (await loadGuildSecrets(this.bot.prisma, guildId).catch(() => null))?.moinbeatsToken;
+    return url && token ? moinbeatsPort(url, token) : null;
   }
 
   // ── S7: Spotify ───────────────────────────────────────────────────────────

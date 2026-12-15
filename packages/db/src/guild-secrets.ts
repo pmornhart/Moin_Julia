@@ -26,6 +26,8 @@ export const GUILD_SECRET_KEYS = [
   // S7: eigene Spotify-App des Servers
   'spotifyClientId',
   'spotifyClientSecret',
+  // Anbindung an MoinBeats (Schlüssel aus MoinBeats → Chat & Befehle)
+  'moinbeatsToken',
 ] as const;
 export type GuildSecretKey = (typeof GUILD_SECRET_KEYS)[number];
 export type GuildSecrets = Record<GuildSecretKey, string | null>;

@@ -16,6 +16,7 @@ import { handleEconomyCommand, type GiveawayPort, type PendingDuel, type PointsS
 import { grantPermit } from './moderation.js';
 import { handleSpotifyCommand, type SongRequestBook } from './spotify.js';
 import type { SpotifyPort } from './spotify-api.js';
+import type { MoinBeatsPort } from './moinbeats.js';
 import type { SongRequestLogEntry } from '@moin/shared';
 
 /**
@@ -49,6 +50,8 @@ export interface ChatDeps extends PlaceholderResolvers {
   duels?: Map<string, PendingDuel>;
   /** S7: Spotify (ohne = aus) */
   spotify?: { port: SpotifyPort | null; book: SongRequestBook; log?: (entry: SongRequestLogEntry) => Promise<void> };
+  /** MoinBeats: Musik-Befehle gehen dorthin (ohne = aus). Ist MoinBeats nicht erreichbar, übernimmt Spotify. */
+  moinbeats?: MoinBeatsPort | null;
   random?: () => number;
   now?: number;
 }
@@ -108,6 +111,11 @@ export async function handleChatCommand(msg: StreamChatMessage, deps: ChatDeps):
       if (!b.chatEditing || !isMod) return null;
       return editCommand(cmd.name, cmd.args, deps);
     default:
+  }
+
+  if (deps.moinbeats) {
+    const answer = await deps.moinbeats.chat(msg).catch(() => null);
+    if (answer?.handled) return answer.reply ? clampChatText(answer.reply) : null;
   }
 
   if (deps.spotify) {

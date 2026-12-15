@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.78.0',
+    date: '2026-12-15',
+    title: 'Chatbot: MoinBeats-Anbindung',
+    changes: [
+      { type: 'neu', text: 'MoinBeats anbinden (eigene Musik-Webseite mit YouTube, SoundCloud, Spotify und mehr): Adresse und Schlüssel eintragen, „Verbindung testen“ zeigt Version und laufenden Song', link: 'g:streamer/spotify' },
+      { type: 'neu', text: 'Musik-Befehle, die MoinBeats kennt (!sr, !song, !queue, !skip, !dj …), gibt Julia im Twitch- und Kick-Chat an MoinBeats weiter und schreibt die Antwort in den Chat – alles andere bleibt bei Julia', link: 'g:streamer/spotify' },
+    ],
+  },
+  {
     version: '0.77.0',
     date: '2026-12-07',
     title: 'Chatbot: Spotify',

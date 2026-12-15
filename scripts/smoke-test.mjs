@@ -1592,6 +1592,24 @@ check(true, 'API-Limit wieder entfernt');
     .waitForFunction(() => document.querySelector('input[name="clientId"]')?.value === '' && ![...document.querySelectorAll('button')].some((x) => x.textContent?.includes('Eigene App entfernen')), null, { timeout: 15_000 })
     .then(() => true, () => false);
   check(cleared, 'Spotify: eigene App entfernt');
+  // MoinBeats-Anbindung: falsche Adresse abgelehnt, Schlüssel nie im Browser, Test meldet nicht erreichbar
+  await page.locator('#moinbeats-url').fill('192.168.1.50');
+  await page.getByRole('button', { name: 'MoinBeats speichern' }).click();
+  await page.getByText('Die Adresse muss mit http:// oder https:// beginnen').waitFor();
+  check(true, 'MoinBeats: Adresse ohne http:// abgelehnt');
+  await page.locator('#moinbeats-url').fill('http://127.0.0.1:9/');
+  await page.locator('#moinbeats-token').fill('mb_test-schluessel-123');
+  await page.locator('#moinbeats\\.enabled').check({ force: true });
+  await page.getByRole('button', { name: 'MoinBeats speichern' }).click();
+  await page.getByText('Musik-Befehle laufen jetzt über MoinBeats').waitFor();
+  await page.reload();
+  check((await page.locator('#moinbeats-url').inputValue()) === 'http://127.0.0.1:9' && (await page.locator('#moinbeats-token').inputValue()) === '' && !(await page.content()).includes('mb_test-schluessel-123'), 'MoinBeats: Adresse gespeichert (ohne / am Ende), Schlüssel erscheint nie im Browser');
+  await page.getByRole('button', { name: 'Verbindung testen' }).click();
+  await page.getByText('MoinBeats ist nicht erreichbar').waitFor();
+  check(true, 'MoinBeats: Verbindungstest meldet „nicht erreichbar“');
+  await page.locator('#moinbeats\\.enabled').uncheck({ force: true });
+  await page.getByRole('button', { name: 'MoinBeats speichern' }).click();
+  await page.getByText('Gespeichert (aus).').waitFor();
   // Aufräumen
   await page.goto(`${overview}/streamer/punkte`);
   await page.locator('#points\\.enabled').uncheck({ force: true });
