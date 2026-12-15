@@ -186,4 +186,8 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - Die Apple Music API kennt nur „zuletzt gespielt“ (verzögert, ungenau). Dazu kommen Suche und Wiedergabelisten in der Mediathek. Dafür braucht es ein Apple-Developer-Konto (99 $/Jahr).
   - Machbarer Weg: ein kleines **Hilfsprogramm auf dem Stream-PC**. Unter Windows liest es über die Windows-Mediensteuerung (SMTC) aus, was in Apple Music läuft, und kann Pause, Weiter und Überspringen. Das klappt auch mit Spotify-Desktop, YouTube Music usw. Damit gehen `!song`, das Overlay „Läuft gerade“, die Ansage und `!skip`/`!pause`/`!play`.
   - Song-Wünsche (`!sr`) gehen bei Apple Music nur über eine Wunsch-Wiedergabeliste in seiner Mediathek, die er abspielt (Apple-Developer-Konto nötig), nicht direkt in die Warteschlange.
-  - Offene Fragen an Philip: Windows oder Mac? Apple-Developer-Konto vorhanden? Vorziehen oder am Ende?
+  - **Philips Antworten (15.12.):** Windows; mit Wunsch-Playlist (Apple-Developer-Konto); **vorziehen**. Dazu: der Musik-Helfer soll eine eigene kleine App mit Fenster sein, in der er Julia per Prompt Musikwünsche geben kann („spiel was Ruhiges“).
+  - **Neu (15.12.):** Das Musik-Ding wird ein **eigenes Projekt mit eigenem Repo** (Name-Vorschlag: **MoinBeats**): Windows-App + Webseite, Spotify und Apple Music, alle Song-Befehle (wie bei seinem bisherigen Tool), KI-DJ per Prompt. Moin_Julia bekommt danach nur eine Anbindung. Philip legt das Repo an, dann geht es dort weiter.
+  - [ ] A1 Musik-Helfer-App für Windows + Umschalter Spotify/Apple Music (`!song`, Ansage, `!skip`/`!pause`/`!play` über den Helfer)
+  - [ ] A2 Song-Wünsche mit Apple Music (Wunsch-Playlist über die Apple Music API)
+  - [ ] A3 KI-DJ: Prompt in der App (und `!dj` im Chat) – Julia sucht passende Songs aus
