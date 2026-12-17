@@ -1,18 +1,19 @@
-# Stand: Moin_Julia (Übergabe 2026-12-15)
+# Stand: Moin_Julia (Übergabe 2026-12-17)
 
 ## Was es ist
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.78.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.78.1** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - Zwei Modi (seit 0.74.0): **Discord** (alle Discord-Module) und **Chatbot** (Streamer-Modus für Twitch/Kick unter `/g/<server>/streamer`), Umschalter oben in der Seitenleiste.
-- Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
+- Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
 - Tests laut letztem Stand (0.78.0): Unit 642 (shared 249, bot 384, db 9), Klick 304/304, Seiten 53 × 2 (Stand 0.77.0).
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): Musik-Webseite für alle Anbieter mit Chat-Bot, KI-DJ, Overlays. Moin_Julia bindet es an (0.78.0, Chatbot → Spotify → MoinBeats).
 
 ## Zuletzt gemacht
+- 2026-12-17: 0.78.1 Julia mit kostenlosem NVIDIA-Schlüssel
 - 2026-12-15: 0.78.0 MoinBeats-Anbindung (Julia reicht Musik-Befehle an MoinBeats weiter, Verbindungstest)
 - 2026-12-07: 0.77.0 Streamer-Modus S7: Spotify (!song, Song-Wünsche !sr, !queue, Steuerung für Mods, Ansage)
 - 2026-12-07: 0.76.0 Streamer-Modus S6: Events im Chat (Follows, Abos, Geschenk-Abos, Bits, Raids, Kicks)

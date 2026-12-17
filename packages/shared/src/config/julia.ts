@@ -14,7 +14,7 @@ const snowflake = z.string().regex(/^\d{15,22}$/);
 const optionalSnowflake = z.union([snowflake, z.literal('')]);
 
 /** Claude, Ollama und alle OpenAI-kompatiblen Anbieter (siehe ai-providers.ts) */
-export const JULIA_PROVIDERS = ['anthropic', 'ollama', 'gemini', 'openai', 'openrouter', 'groq', 'mistral', 'xai', 'ollamacloud', 'custom'] as const;
+export const JULIA_PROVIDERS = ['anthropic', 'ollama', 'gemini', 'openai', 'openrouter', 'groq', 'mistral', 'xai', 'nvidia', 'ollamacloud', 'custom'] as const;
 export type JuliaProvider = (typeof JULIA_PROVIDERS)[number];
 
 /** Claude-Modelle mit Preisen in US-Dollar pro 1 Mio. Tokens (Stand 10/2026) */

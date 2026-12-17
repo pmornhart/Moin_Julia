@@ -110,7 +110,7 @@ export async function ollamaComplete(
   }
 }
 
-/** Gemini, OpenAI, OpenRouter, Groq, Mistral, xAI oder eigene Adresse – alle über die OpenAI-kompatible Schnittstelle */
+/** Gemini, OpenAI, OpenRouter, Groq, Mistral, xAI, NVIDIA oder eigene Adresse – alle über die OpenAI-kompatible Schnittstelle */
 export async function compatComplete(
   opts: { baseUrl: string; apiKey: string; model: string; label: string; system: SystemPrompt; messages: ChatMessage[] },
   f: typeof fetch = fetch,

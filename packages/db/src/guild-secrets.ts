@@ -14,6 +14,7 @@ export const GUILD_SECRET_KEYS = [
   'groqApiKey',
   'mistralApiKey',
   'xaiApiKey',
+  'nvidiaApiKey',
   'ollamacloudApiKey',
   'customApiKey',
   // Sprachausgabe „Julia spricht“ (ElevenLabs)

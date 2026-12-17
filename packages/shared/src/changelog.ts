@@ -32,6 +32,14 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.78.1',
+    date: '2026-12-17',
+    title: 'Julia: kostenloser NVIDIA-Schlüssel',
+    changes: [
+      { type: 'neu', text: 'Julia kann mit einem kostenlosen NVIDIA-Schlüssel (build.nvidia.com, beginnt mit „nvapi-“) antworten – Anbieter „NVIDIA (kostenlos)“, Modelle per Klick laden', link: 'g:julia/verbindung' },
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-15',
     title: 'Chatbot: MoinBeats-Anbindung',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMPAT_PROVIDERS, isCompatProvider } from './ai-providers.js';
+import { COMPAT_PROVIDERS, isCompatProvider, providerSecretKey } from './ai-providers.js';
 import { juliaUserAllowed, matchKeywordRules, ruleWords } from './julia-access.js';
 import { parseJuliaConfig } from './julia.js';
 
@@ -58,5 +58,8 @@ describe('Ollama Cloud pro Server', () => {
     expect(isCompatProvider('ollamacloud')).toBe(true);
     expect(COMPAT_PROVIDERS.ollamacloud.baseUrl).toBe('https://ollama.com/v1');
     expect(parseJuliaConfig({ provider: 'ollamacloud' }).provider).toBe('ollamacloud');
+    expect(COMPAT_PROVIDERS.nvidia.baseUrl).toBe('https://integrate.api.nvidia.com/v1');
+    expect(parseJuliaConfig({ provider: 'nvidia' }).provider).toBe('nvidia');
+    expect(providerSecretKey('nvidia')).toBe('nvidiaApiKey');
   });
 });

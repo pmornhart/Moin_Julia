@@ -54,7 +54,7 @@ export function ClaudeConnection({ guildId, isAdmin, masked }: { guildId: string
             <p className="mt-2 text-fog-300">
               Ein claude.ai-Abo (Pro/Max) gilt nur für dich persönlich in der Claude-App. Anthropic erlaubt nicht, es für Bots oder andere Programme zu nutzen – dafür gibt es die
               API mit eigenem Schlüssel. Die API rechnet nach Verbrauch ab (Guthaben vorher aufladen), und Moin_Julia stoppt am eingestellten Monatsbudget. Komplett kostenlos geht
-              es mit Ollama (unten).
+              es mit Ollama (unten) oder mit einem kostenlosen NVIDIA-Schlüssel (build.nvidia.com, Reiter „Verbindung“ → NVIDIA).
             </p>
           </details>
           {isAdmin ? (

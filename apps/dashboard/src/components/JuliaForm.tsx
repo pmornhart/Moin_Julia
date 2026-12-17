@@ -63,7 +63,7 @@ export function JuliaForm({
       <fieldset disabled={!canEdit || pending} className="grid gap-6">
         <SectionCard
           title="KI-Anbieter"
-          description="Claude ist klug und kostet ein paar Cent pro Gespräch; Ollama läuft kostenlos auf deinem eigenen Rechner. Gemini, ChatGPT & Co. gehen mit einem eigenen Schlüssel dieses Servers (Reiter „Verbindung“)."
+          description="Claude ist klug und kostet ein paar Cent pro Gespräch; Ollama läuft kostenlos auf deinem eigenen Rechner. Gemini, ChatGPT & Co. gehen mit einem eigenen Schlüssel dieses Servers (Reiter „Verbindung“) – NVIDIA sogar kostenlos."
         >
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {(
