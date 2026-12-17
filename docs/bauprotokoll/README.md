@@ -115,3 +115,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Streamer-Modus S7 0.77.0 | 07.12.2026 | 🎵 Spotify: Konto verbinden, !song, Song-Wünsche !sr mit Grenzen und Sperrliste, !queue, Steuerung für Mods, Ansage neuer Songs | [Bild](img/95-streamer-spotify.png) | [95-streamer-spotify.md](95-streamer-spotify.md) |
 | MoinBeats-Anbindung 0.78.0 | 15.12.2026 | 🎧 Chatbot → Spotify → MoinBeats: Julia reicht Musik-Befehle (!sr, !song, !queue, !skip, !dj …) an die eigene Musik-Webseite MoinBeats weiter, Verbindungstest | [Bild](img/96-moinbeats.png) | [96-moinbeats.md](96-moinbeats.md) |
 | NVIDIA kostenlos 0.78.1 | 17.12.2026 | Julia-Anbieter „NVIDIA (kostenlos)“: Schlüssel von build.nvidia.com, Modelle per Klick laden | – | – |
+| Nur Discord 0.79.0 | 17.12.2026 | Streamer-Modus (Twitch-/Kick-Chat, Punkte, Spotify, MoinBeats-Anbindung) und Umschalter entfernt – wieder reiner Discord-Bot | – | [97-nur-discord.md](97-nur-discord.md) |

@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { GROUP_DUMMIES, moduleLabel, MODULES, parseStreamerConfig, type ModuleCategory } from '@moin/shared';
-import { ModeArea, ModeSwitch } from '@/components/AppMode';
+import { GROUP_DUMMIES, moduleLabel, MODULES, type ModuleCategory } from '@moin/shared';
 import { dummiesUi } from '@/lib/ui-style';
 import { DummiesRewriter } from '@/components/DummiesRewriter';
 import { BotStatus } from '@/components/BotStatus';
@@ -39,13 +38,6 @@ export default async function GuildLayout({
   const enabled = (id: string) => stored.find((s) => s.moduleId === id)?.enabled ?? MODULES.find((m) => m.id === id)?.defaultEnabled ?? false;
   const icon = guildIconUrl({ id: guild.id, icon: guild.icon });
   const grant = await operatorGrant(guildId);
-  // Chatbot-Modus: Zahlen fürs Menü
-  const [streamerRow, quoteCount] = await Promise.all([
-    db().guildModule.findUnique({ where: { guildId_moduleId: { guildId, moduleId: 'streamer' } }, select: { config: true } }),
-    db().streamQuote.count({ where: { guildId } }),
-  ]);
-  const streamer = parseStreamerConfig(streamerRow?.config);
-  const sb = `${base}/streamer`;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[90rem] flex-col lg:flex-row" data-dummies-root={dummies ? "" : undefined}>
@@ -77,56 +69,6 @@ export default async function GuildLayout({
           </span>
         </Link>
 
-        <ModeSwitch base={base} />
-
-        <ModeArea base={base} mode="chatbot">
-          <nav className="mt-3 grid gap-0.5" aria-label="Chatbot-Navigation">
-            <NavGroup title="Twitch & Kick">
-              <NavLink href={sb} exact icon="🔌" state={enabled('streamer') ? 'on' : 'off'}>
-                Verbindung
-              </NavLink>
-              <NavLink href={`${sb}/befehle`} icon="💬">
-                {`Befehle (${streamer.commands.length})`}
-              </NavLink>
-              <NavLink href={`${sb}/timer`} icon="⏰">
-                {`Timer (${streamer.timers.length})`}
-              </NavLink>
-              <NavLink href={`${sb}/moderation`} icon="🛡️" state={streamer.moderation.enabled ? 'on' : 'off'}>
-                Moderation
-              </NavLink>
-              <NavLink href={`${sb}/zitate`} icon="💾">
-                {`Zitate & Zähler (${quoteCount})`}
-              </NavLink>
-              <NavLink href={`${sb}/punkte`} icon="🎰" state={streamer.points.enabled ? 'on' : 'off'}>
-                Punkte & Spiele
-              </NavLink>
-              <NavLink href={`${sb}/giveaways`} icon="🎁">
-                Giveaways
-              </NavLink>
-              <NavLink href={`${sb}/events`} icon="🎉" state={streamer.events.enabled ? 'on' : 'off'}>
-                Events
-              </NavLink>
-              <NavLink href={`${sb}/spotify`} icon="🎵" state={streamer.spotify.enabled ? 'on' : 'off'}>
-                Spotify
-              </NavLink>
-            </NavGroup>
-            <NavGroup title="Kommt noch">
-              <NavLink href="#" icon="🖼️" soon>
-                Overlays
-              </NavLink>
-              <NavLink href="#" icon="📥" soon>
-                BotRix-Import
-              </NavLink>
-            </NavGroup>
-            <NavGroup title="Werkzeuge">
-              <NavLink href="/bauprotokoll" icon="🛠️">
-                Bauprotokoll
-              </NavLink>
-            </NavGroup>
-          </nav>
-        </ModeArea>
-
-        <ModeArea base={base} mode="discord">
         <nav className="mt-3 grid gap-0.5" aria-label="Server-Navigation">
           <NavGroup>
             <NavLink href={base} exact icon="🧭">
@@ -173,7 +115,6 @@ export default async function GuildLayout({
             </NavLink>
           </NavGroup>
         </nav>
-        </ModeArea>
 
         <div className="mt-auto grid gap-3 pt-6">
           <BotStatus compact />

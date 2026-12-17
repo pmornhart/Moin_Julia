@@ -7,7 +7,6 @@ import { parseTempVoiceConfig, tempVoiceConfigSchema } from './tempvoice.js';
 import { parseTicketsConfig, ticketsConfigSchema } from './tickets.js';
 import { parseTeamConfig, teamConfigSchema } from './team.js';
 import { parseAlertsConfig, alertsConfigSchema } from './alerts.js';
-import { parseStreamerConfig, streamerConfigSchema } from './streamer.js';
 import { parseLevelConfig, levelConfigSchema } from './level.js';
 import { parseCommunityConfig, communityConfigSchema } from './community.js';
 import { parseJuliaConfig, juliaConfigSchema } from './julia.js';
@@ -35,7 +34,6 @@ export const MODULE_CONFIG_PARSERS: Record<string, (raw: unknown) => unknown> = 
   tickets: parseTicketsConfig,
   team: parseTeamConfig,
   alerts: parseAlertsConfig,
-  streamer: parseStreamerConfig,
   level: parseLevelConfig,
   community: parseCommunityConfig,
   julia: parseJuliaConfig,
@@ -53,7 +51,6 @@ export const MODULE_CONFIG_SCHEMAS: Record<string, z.ZodType> = {
   tickets: ticketsConfigSchema,
   team: teamConfigSchema,
   alerts: alertsConfigSchema,
-  streamer: streamerConfigSchema,
   level: levelConfigSchema,
   community: communityConfigSchema,
   julia: juliaConfigSchema,

@@ -1,5 +1,7 @@
 # Streamer-Modus (Plan, Stand 06.12.2026)
 
+> ⛔ **Eingestellt am 17.12.2026 (Wunsch Philip):** Moin_Julia ist wieder nur ein Discord-Bot. Der Streamer-Modus wurde in 0.79.0 entfernt (Bauprotokoll [97-nur-discord.md](bauprotokoll/97-nur-discord.md)). Für Musik im Twitch-/Kick-Chat gibt es das eigene Projekt MoinBeats.
+
 Wunsch von Philip (06.12.2026): Julia bekommt einen Streamer-Modus für **Twitch und Kick**, nach Vorbild von **BotRix**, mit **BotRix-Import**, **Spotify** und **Overlays für OBS**. Ziel ist, möglichst alle BotRix-Funktionen nachzubauen.
 
 ## Entscheidungen von Philip (06.12.)

@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.78.1** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.79.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
-- Zwei Modi (seit 0.74.0): **Discord** (alle Discord-Module) und **Chatbot** (Streamer-Modus für Twitch/Kick unter `/g/<server>/streamer`), Umschalter oben in der Seitenleiste.
+- **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.78.0): Unit 642 (shared 249, bot 384, db 9), Klick 304/304, Seiten 53 × 2 (Stand 0.77.0).
-- **MoinBeats** (eigenes Repo pmornhart/MoinBeats): Musik-Webseite für alle Anbieter mit Chat-Bot, KI-DJ, Overlays. Moin_Julia bindet es an (0.78.0, Chatbot → Spotify → MoinBeats).
+- Tests laut letztem Stand (0.79.0): Unit 555 (shared 233, bot 315, db 7), Klick 277/277.
+- **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-17: 0.79.0 Streamer-Modus entfernt – wieder reiner Discord-Bot (Wunsch Philip)
 - 2026-12-17: 0.78.1 Julia mit kostenlosem NVIDIA-Schlüssel
 - 2026-12-15: 0.78.0 MoinBeats-Anbindung (Julia reicht Musik-Befehle an MoinBeats weiter, Verbindungstest)
 - 2026-12-07: 0.77.0 Streamer-Modus S7: Spotify (!song, Song-Wünsche !sr, !queue, Steuerung für Mods, Ansage)
@@ -30,7 +31,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- **In Arbeit: Streamer-Modus** – S1–S4 fertig (0.73.0), Discord-/Chatbot-Modus getrennt (0.74.0), S5 Punkte/Spiele/Giveaways (0.75.0), S6 Events (0.76.0), S7 Spotify (0.77.0), MoinBeats-Anbindung (0.78.0, Apple-Music-Wunsch damit erledigt), als Nächstes S8 Overlays (inkl. „Läuft gerade“), S9 BotRix-Import, S10 Julia im Stream-Chat – siehe Ende von `FORTSCHRITT.md`. Neue Wünsche dort **ans Ende** anhängen.
+- Streamer-Modus eingestellt (0.79.0). Keine offenen Bausteine; neue Wünsche ans **Ende** von `FORTSCHRITT.md`.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.
 - Noch von Philip echt zu testen bzw. zu bestätigen (laut FORTSCHRITT): Julia im echten Sprachkanal (0.60.0), Piper-Dienst auf echtem Server (0.50.0), „App hinzufügen“ (Public Bot im Developer Portal an?), einige ältere „von Philip zu bestätigen“-Punkte (Musik-Quellen, Security-Audit-Standards, Selbstheilung ohne Code-Umschreiben).
 - **Lizenz** ist noch nicht gewählt (keine LICENSE-Datei im Repo).

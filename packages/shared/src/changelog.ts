@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.79.0',
+    date: '2026-12-17',
+    title: 'Wieder ein reiner Discord-Bot',
+    changes: [
+      { type: 'besser', text: 'Streamer-Modus (Twitch-/Kick-Chat, Chat-Befehle, Chat-Moderation, Punkte, Events, Spotify, MoinBeats-Anbindung) und der Umschalter Discord/Chatbot sind entfernt – Moin_Julia ist wieder nur ein Discord-Bot' },
+      { type: 'besser', text: 'Live-Meldungen für Twitch, YouTube und Kick im Discord (Social Media) bleiben wie bisher' },
+    ],
+  },
+  {
     version: '0.78.1',
     date: '2026-12-17',
     title: 'Julia: kostenloser NVIDIA-Schlüssel',

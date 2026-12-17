@@ -177,9 +177,9 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] S5 Punkte, Chat-Spiele, Giveaways → **0.75.0**, siehe [93-streamer-punkte.md](docs/bauprotokoll/93-streamer-punkte.md)
   - [x] S6 Events im Chat → **0.76.0**, siehe [94-streamer-events.md](docs/bauprotokoll/94-streamer-events.md)
   - [x] S7 Spotify → **0.77.0** (Overlay „Läuft gerade“ kommt mit S8), siehe [95-streamer-spotify.md](docs/bauprotokoll/95-streamer-spotify.md)
-  - [ ] S8 Overlays für OBS
-  - [ ] S9 BotRix-Import (über Philips PC)
-  - [ ] S10 Julia im Stream-Chat, Gesamttest
+  - [~] S8 Overlays für OBS – entfällt (17.12., Streamer-Modus entfernt)
+  - [~] S9 BotRix-Import (über Philips PC) – entfällt (17.12., Streamer-Modus entfernt)
+  - [~] S10 Julia im Stream-Chat, Gesamttest – entfällt (17.12., Streamer-Modus entfernt)
 - [x] **Zwei getrennte Modi (Wunsch Philip, 06.12., auf Wunsch vorgezogen):** → **0.74.0**, siehe [92-zwei-modi.md](docs/bauprotokoll/92-zwei-modi.md). Discord-Modus und Chatbot-Modus (Streamer) sollen sich wie zwei verschiedene Apps anfühlen – gleiche App, gleicher Login, aber oben umschalten zwischen „Discord“ und „Chatbot“. Jeder Modus mit eigenem Menü/eigener Startseite; der Streamer-Modus wandert dafür aus „Community“ in den Chatbot-Modus.
 - [x] **Apple Music statt/neben Spotify (Wunsch Philip, 15.12.):** erledigt über **MoinBeats** + Anbindung **0.78.0**. „Sorge dafür, dass das Ganze mit Apple Music geht.“ Stand der Prüfung:
   - Apple bietet anders als Spotify **keine Schnittstelle für „läuft gerade“ und keine Fernsteuerung** (Warteschlange, Überspringen, Lautstärke) des Apple-Music-Programms.
@@ -194,3 +194,4 @@ Neue Wünsche kommen ans **Ende** der offenen Liste; die bestehende Reihenfolge 
   - [x] **MoinBeats gebaut** im eigenen Repo [pmornhart/MoinBeats](https://github.com/pmornhart/MoinBeats) (Webseite, alle Musik-Anbieter, Chat-Bot, KI-DJ, Overlays, Proxmox/Docker, Update). A1 = MoinBeats B8 (Desktop-Helfer für Windows über die Windows-Mediensteuerung), A2 = B5 (Apple Music mit MusicKit, Song-Wünsche direkt im MoinBeats-Player statt Wunsch-Playlist).
   - [x] **Anbindung in Moin_Julia** → **0.78.0**, siehe [96-moinbeats.md](docs/bauprotokoll/96-moinbeats.md): Chatbot → Spotify → MoinBeats; Julia reicht Musik-Befehle an MoinBeats weiter.
 - [x] **Kostenlose NVIDIA-Schlüssel (Wunsch Philip, 17.12.):** → **0.78.1**: Julia-Anbieter „NVIDIA (kostenlos)“ (build.nvidia.com, `nvapi-…`, OpenAI-kompatibel, Standardmodell `moonshotai/kimi-k3.1-pro`, bis 40 Anfragen/Minute). Gleiches im KI-DJ von MoinBeats (0.12.1).
+- [x] **Nur noch Discord-Bot (Wunsch Philip, 17.12.):** „Mach das ganze Streamer-Bot-Zeug weg, nur DC-Bot wieder.“ → **0.79.0**, siehe [97-nur-discord.md](docs/bauprotokoll/97-nur-discord.md). Streamer-Modus (0.71–0.78.0) samt Umschalter Discord/Chatbot entfernt; S8–S10 entfallen. NVIDIA-Anbieter für Julia (0.78.1) bleibt. MoinBeats läuft eigenständig mit eigenem Chat-Bot weiter.

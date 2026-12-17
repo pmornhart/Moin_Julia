@@ -28,16 +28,6 @@ export async function publishConfig(event: ConfigEvent): Promise<boolean> {
   }
 }
 
-/** Nachricht auf einem beliebigen Redis-Kanal veröffentlichen (z. B. Kick-Webhooks an den Bot) */
-export async function publishRaw(channel: string, message: string): Promise<boolean> {
-  try {
-    await redis().publish(channel, message);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function getBotHeartbeat(): Promise<BotHeartbeat | null> {
   try {
     const raw = await redis().get(BOT_HEARTBEAT_KEY);
@@ -54,22 +44,6 @@ export async function getHealEvents(limit = 20): Promise<HealEvent[]> {
     return raw.flatMap((x) => {
       try {
         return [JSON.parse(x) as HealEvent];
-      } catch {
-        return [];
-      }
-    });
-  } catch {
-    return [];
-  }
-}
-
-/** Redis-Liste als JSON-Einträge lesen (neueste zuerst, kaputte Einträge überspringen) */
-export async function getJsonList<T>(key: string, limit = 50): Promise<T[]> {
-  try {
-    const raw = await redis().lrange(key, 0, limit - 1);
-    return raw.flatMap((x) => {
-      try {
-        return [JSON.parse(x) as T];
       } catch {
         return [];
       }
