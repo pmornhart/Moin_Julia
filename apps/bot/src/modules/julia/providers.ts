@@ -25,7 +25,7 @@ export interface Completion {
 
 export class JuliaError extends Error {
   constructor(
-    public readonly kind: 'auth' | 'rate' | 'unavailable' | 'other',
+    public readonly kind: 'auth' | 'rate' | 'unavailable' | 'timeout' | 'model' | 'other',
     message: string,
   ) {
     super(message);
@@ -112,7 +112,7 @@ export async function ollamaComplete(
 
 /** Gemini, OpenAI, OpenRouter, Groq, Mistral, xAI, NVIDIA oder eigene Adresse – alle über die OpenAI-kompatible Schnittstelle */
 export async function compatComplete(
-  opts: { baseUrl: string; apiKey: string; model: string; label: string; system: SystemPrompt; messages: ChatMessage[] },
+  opts: { baseUrl: string; apiKey: string; model: string; label: string; system: SystemPrompt; messages: ChatMessage[]; timeoutMs?: number },
   f: typeof fetch = fetch,
 ): Promise<Completion> {
   try {
@@ -120,11 +120,11 @@ export async function compatComplete(
       { baseUrl: opts.baseUrl, apiKey: opts.apiKey, model: opts.model, label: opts.label },
       [{ role: 'system', content: `${opts.system.stable}\n\n${opts.system.dynamic}`.trim() }, ...opts.messages],
       f as unknown as FetchLike,
-      () => AbortSignal.timeout(90_000),
+      () => AbortSignal.timeout(opts.timeoutMs ?? 90_000),
     );
     return { text: reply.text, refused: false, usage: { input: reply.usage.input, output: reply.usage.output, cacheRead: 0, cacheWrite: 0 } };
   } catch (error) {
-    if (error instanceof CompatError) throw new JuliaError(error.kind === 'auth' ? 'auth' : error.kind === 'rate' ? 'rate' : error.kind === 'unreachable' ? 'unavailable' : 'other', error.message);
+    if (error instanceof CompatError) throw new JuliaError(error.kind === 'auth' ? 'auth' : error.kind === 'rate' ? 'rate' : error.kind === 'unreachable' ? 'unavailable' : error.kind === 'timeout' ? 'timeout' : error.kind === 'model' ? 'model' : 'other', error.message);
     throw error;
   }
 }

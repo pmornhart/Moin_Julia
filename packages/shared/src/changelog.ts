@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.80.1',
+    date: '2026-12-18',
+    title: 'Julia mit NVIDIA: schnell statt Zeitüberschreitung',
+    changes: [
+      { type: 'fix', text: 'NVIDIA: Braucht das gewählte Modell zu lange (z. B. kimi-k3.1-pro) oder ist es unbekannt, antwortet Julia automatisch mit einem schnellen Modell und merkt sich das 30 Minuten' },
+      { type: 'besser', text: 'NVIDIA-Standardmodell ist jetzt das schnelle „z-ai/glm-5.3-flash“' },
+    ],
+  },
+  {
     version: '0.80.0',
     date: '2026-12-18',
     title: 'Level-Rollen per Knopf, Julia in jedem Sprachkanal',

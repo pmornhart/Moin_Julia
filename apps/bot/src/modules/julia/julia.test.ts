@@ -466,6 +466,20 @@ describe('Eigene Schlüssel pro Server + weitere Anbieter', () => {
     expect(providers.claudeComplete).not.toHaveBeenCalled();
   });
 
+  it('NVIDIA: zu langsames Modell → schnelles Ausweich-Modell, beim nächsten Mal gleich das schnelle (0.80.1)', async () => {
+    vi.mocked(providers.compatComplete)
+      .mockRejectedValueOnce(new providers.JuliaError('timeout', 'NVIDIA (kostenlos) hat zu lange gebraucht'))
+      .mockResolvedValue(reply('Moin, mir geht es gut!'));
+    const w = world({ provider: 'nvidia', aiModel: 'moonshotai/kimi-k3.1-pro', userCooldownSeconds: 0 });
+    (w.bot.prisma as unknown as Record<string, unknown>).guildSecret = secrets({ nvidiaApiKey: 'nvapi-test-123' });
+    const ask = () => askJulia(w.bot, { guild: w.guild as never, member: w.member as never, channel, history, quietWhenLimited: false });
+    expect(await ask()).toEqual({ kind: 'reply', parts: ['Moin, mir geht es gut!'] });
+    const models = vi.mocked(providers.compatComplete).mock.calls.map((c) => c[0].model);
+    expect(models).toEqual(['moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.3-flash']);
+    await ask();
+    expect(vi.mocked(providers.compatComplete).mock.calls[2]![0].model).toBe('z-ai/glm-5.3-flash');
+  });
+
   it('Anbieter gewählt, aber kein eigener Schlüssel → „nicht verbunden“', async () => {
     const w = world({ provider: 'openai', userCooldownSeconds: 0 });
     (w.bot.prisma as unknown as Record<string, unknown>).guildSecret = secrets({});

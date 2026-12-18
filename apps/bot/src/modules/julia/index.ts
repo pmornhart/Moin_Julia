@@ -15,6 +15,7 @@ import {
   wantsDashboardHelp,
   compatBaseUrl,
   COMPAT_PROVIDERS,
+  compatModelChain,
   isCompatProvider,
   addRuler,
   juliaUserAllowed,
@@ -75,6 +76,9 @@ import { claudeComplete, compatComplete, JuliaError, ollamaComplete, type ChatMe
  * Vor jeder Anfrage (im Code, nicht im Modell): Opt-out, Sperr-Rollen, Abklingzeit, Stundenlimit,
  * Monatsbudget und die Flirt-Freigabe (Rolle + altersbeschränkter Kanal + Opt-in + keine Sperre).
  */
+
+/** Modelle, die gerade zu lange gebraucht haben (Anbieter:Modell → bis wann überspringen) */
+const slowModels = new Map<string, number>();
 
 function juliaConfig(bot: BotContext, guildId: string): Promise<JuliaConfig> {
   return bot.modules.config(guildId, 'julia', parseJuliaConfig);
@@ -164,8 +168,21 @@ async function complete(
     if ((!apiKey && provider !== 'custom') || !baseUrl) return 'not-connected';
     const aiModel = ollamaModeModel || config.aiModel || COMPAT_PROVIDERS[provider].defaultModel;
     if (!aiModel) return 'not-connected';
-    const result = await compatComplete({ baseUrl, apiKey: apiKey ?? '', model: aiModel, label: COMPAT_PROVIDERS[provider].label, system, messages });
-    return { result, cost: 0 };
+    // Zu langsames/unbekanntes Modell → schnelle Ausweich-Modelle (0.80.1); „zu langsam“ merkt sich Julia 30 Minuten
+    const chain = compatModelChain(provider, aiModel, (m) => (slowModels.get(`${provider}:${m}`) ?? 0) > Date.now());
+    let lastError: unknown;
+    for (const [i, model] of chain.entries()) {
+      try {
+        const result = await compatComplete({ baseUrl, apiKey: apiKey ?? '', model, label: COMPAT_PROVIDERS[provider].label, system, messages, timeoutMs: chain.length > 1 ? (i === 0 ? 45_000 : 35_000) : 90_000 });
+        if (i > 0) bot.logger.warn({ guildId, model, wanted: aiModel }, 'Julia: gewähltes Modell zu langsam – Ausweich-Modell genutzt');
+        return { result, cost: 0 };
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof JuliaError) || (error.kind !== 'timeout' && error.kind !== 'model')) throw error;
+        if (error.kind === 'timeout') slowModels.set(`${provider}:${model}`, Date.now() + 30 * 60_000);
+      }
+    }
+    throw lastError;
   }
   // Claude: eigener Schlüssel des Servers vor dem der Instanz
   const apiKey = own?.anthropicApiKey ?? s.anthropicApiKey;

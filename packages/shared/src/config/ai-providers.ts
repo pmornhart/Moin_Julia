@@ -13,11 +13,27 @@ export const COMPAT_PROVIDERS = {
   groq: { label: 'Groq', icon: '⚡', baseUrl: 'https://api.groq.com/openai/v1', defaultModel: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys', keyHint: 'gsk_…' },
   mistral: { label: 'Mistral', icon: '🌬️', baseUrl: 'https://api.mistral.ai/v1', defaultModel: 'mistral-small-latest', keyUrl: 'https://console.mistral.ai/api-keys', keyHint: '' },
   xai: { label: 'xAI (Grok)', icon: '✖️', baseUrl: 'https://api.x.ai/v1', defaultModel: 'grok-3-mini', keyUrl: 'https://console.x.ai', keyHint: 'xai-…' },
-  nvidia: { label: 'NVIDIA (kostenlos)', icon: '🟩', baseUrl: 'https://integrate.api.nvidia.com/v1', defaultModel: 'moonshotai/kimi-k3.1-pro', keyUrl: 'https://build.nvidia.com/settings/api-keys', keyHint: 'nvapi-…' },
+  nvidia: { label: 'NVIDIA (kostenlos)', icon: '🟩', baseUrl: 'https://integrate.api.nvidia.com/v1', defaultModel: 'z-ai/glm-5.3-flash', keyUrl: 'https://build.nvidia.com/settings/api-keys', keyHint: 'nvapi-…' },
   ollamacloud: { label: 'Ollama Cloud', icon: '🦙', baseUrl: 'https://ollama.com/v1', defaultModel: 'gpt-oss:120b', keyUrl: 'https://ollama.com/settings/keys', keyHint: '' },
   custom: { label: 'Eigene Adresse (OpenAI-kompatibel)', icon: '🛠️', baseUrl: '', defaultModel: '', keyUrl: '', keyHint: '' },
 } as const;
 export type CompatProvider = keyof typeof COMPAT_PROVIDERS;
+
+/**
+ * Schnelle Ausweich-Modelle (0.80.1): große Denk-Modelle (z. B. kimi-k3.1-pro bei NVIDIA) brauchen oft
+ * länger als Discord-Nutzer warten wollen. Antwortet das gewählte Modell nicht rechtzeitig oder ist es
+ * unbekannt, nimmt Julia der Reihe nach diese Modelle.
+ */
+export const COMPAT_FAST_FALLBACKS: Partial<Record<CompatProvider, readonly string[]>> = {
+  nvidia: ['z-ai/glm-5.3-flash', 'google/gemma-3-12b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'minimaxai/minimax-m3.1-flash'],
+};
+
+/** Welche Modelle nacheinander versucht werden: gewähltes zuerst – außer es war gerade zu langsam */
+export function compatModelChain(provider: CompatProvider, model: string, recentlySlow: (model: string) => boolean = () => false, max = 3): string[] {
+  const fallbacks = (COMPAT_FAST_FALLBACKS[provider] ?? []).filter((m) => m !== model && !recentlySlow(m));
+  const chain = recentlySlow(model) && fallbacks.length ? fallbacks : [model, ...fallbacks];
+  return chain.slice(0, max);
+}
 export const COMPAT_PROVIDER_IDS = Object.keys(COMPAT_PROVIDERS) as CompatProvider[];
 
 export function isCompatProvider(id: string): id is CompatProvider {
@@ -36,7 +52,7 @@ export function compatBaseUrl(provider: CompatProvider, customUrl = ''): string 
 
 export class CompatError extends Error {
   constructor(
-    public readonly kind: 'auth' | 'rate' | 'model' | 'unreachable' | 'other',
+    public readonly kind: 'auth' | 'rate' | 'model' | 'unreachable' | 'timeout' | 'other',
     message: string,
   ) {
     super(message);
@@ -89,7 +105,7 @@ export async function compatChat(
   } catch (error) {
     // Zeitlimit (große Denk-Modelle brauchen manchmal sehr lange) – nicht als „nicht erreichbar“ melden
     const name = (error as { name?: string } | null)?.name;
-    if (name === 'TimeoutError' || name === 'AbortError') throw new CompatError('unreachable', `${target.label} hat zu lange gebraucht (Modell „${target.model}“) – ein schnelleres Modell wählen.`);
+    if (name === 'TimeoutError' || name === 'AbortError') throw new CompatError('timeout', `${target.label} hat zu lange gebraucht (Modell „${target.model}“) – ein schnelleres Modell wählen.`);
     throw new CompatError('unreachable', `${target.label} ist nicht erreichbar.`);
   }
   if (!res.ok) fail(res.status, await res.text().catch(() => ''), target.label, target.model);

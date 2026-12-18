@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compatBaseUrl, compatChat, CompatError, compatModels, COMPAT_PROVIDER_IDS, COMPAT_PROVIDERS, isCompatProvider, providerSecretKey } from './ai-providers.js';
+import { compatBaseUrl, compatChat, CompatError, compatModelChain, compatModels, COMPAT_PROVIDER_IDS, COMPAT_PROVIDERS, isCompatProvider, providerSecretKey } from './ai-providers.js';
 import { JULIA_PROVIDERS, parseJuliaConfig } from './julia.js';
 import type { FetchLike } from './ollama.js';
 
@@ -66,6 +66,13 @@ describe('Weitere KI-Anbieter (OpenAI-kompatibel)', () => {
       throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
     }, never).catch((e: CompatError) => e.message);
     expect(slow).toContain('zu lange gebraucht');
+  });
+
+  it('Ausweich-Modelle: gewähltes zuerst, „gerade zu langsam“ wird übersprungen', () => {
+    expect(compatModelChain('nvidia', 'moonshotai/kimi-k3.1-pro')).toEqual(['moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.3-flash', 'google/gemma-3-12b-it']);
+    expect(compatModelChain('nvidia', 'moonshotai/kimi-k3.1-pro', (m) => m.startsWith('moonshot'))[0]).toBe('z-ai/glm-5.3-flash');
+    expect(compatModelChain('nvidia', 'z-ai/glm-5.3-flash')).toEqual(['z-ai/glm-5.3-flash', 'google/gemma-3-12b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b']);
+    expect(compatModelChain('gemini', 'gemini-2.5-flash')).toEqual(['gemini-2.5-flash']);
   });
 
   it('Modell-Liste: sortiert, ohne Doppelte, Gemini-Präfix „models/“ entfernt', async () => {

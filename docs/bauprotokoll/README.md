@@ -117,3 +117,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | NVIDIA kostenlos 0.78.1 | 17.12.2026 | Julia-Anbieter „NVIDIA (kostenlos)“: Schlüssel von build.nvidia.com, Modelle per Klick laden | – | – |
 | Nur Discord 0.79.0 | 17.12.2026 | Streamer-Modus (Twitch-/Kick-Chat, Punkte, Spotify, MoinBeats-Anbindung) und Umschalter entfernt – wieder reiner Discord-Bot | – | [97-nur-discord.md](97-nur-discord.md) |
 | Level-Rollen & Sprachkanäle 0.80.0 | 18.12.2026 | 🪄 Level-Rollen per Knopf, 🔊 Julia/Bot in jedem Sprachkanal (inkl. Sprach-Chat, Automatik für neue Kanäle), Julia nennt Fehlergründe, Statistik-Bots korrigiert | [Bild](img/98-level-rollen-sprachkanaele.png) | [98-level-rollen-sprachkanaele.md](98-level-rollen-sprachkanaele.md) |
+| NVIDIA schnell 0.80.1 | 18.12.2026 | Julia mit NVIDIA: zu langsames Modell → automatisch schnelles Ausweich-Modell, neuer Standard glm-5.3-flash | – | – |
