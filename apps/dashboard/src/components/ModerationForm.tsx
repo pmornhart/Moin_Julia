@@ -50,7 +50,7 @@ export function ModerationForm({
               Mod-Log-Kanal
             </label>
             <p className="text-sm text-fog-500">Jede Aktion erscheint hier als Fall-Karte mit Nummer. Auch die Alarme der Discord-AutoMod-Regeln landen hier.</p>
-            <ChannelSelect id="modLogChannelId" name="modLogChannelId" channels={channels} defaultValue={config.modLogChannelId} emptyLabel="— kein Mod-Log —" className="max-w-md" />
+            <ChannelSelect id="modLogChannelId" create={{ guildId, preset: 'modLog' }} name="modLogChannelId" channels={channels} defaultValue={config.modLogChannelId} emptyLabel="— kein Mod-Log —" className="max-w-md" />
           </div>
           <ToggleRow name="dmUsers" label="Betroffene per DM informieren" description="Mit Server-Name und Grund – bei Kick und Bann vor der Aktion." defaultChecked={config.dmUsers} />
           <ToggleRow name="requireReason" label="Grund ist Pflicht" description="Ohne Grund lehnt der Bot /warn, /kick usw. ab." defaultChecked={config.requireReason} />

@@ -32,7 +32,7 @@ export function TeamSettingsForm({
         <SectionCard title="Log & Prüfer" description="Wohin meldet der Bot neue Bewerbungen – und wer darf sie bearbeiten?">
           <label className="grid gap-1.5 text-sm">
             <span className="font-semibold">Log-Kanal (neue Bewerbungen, Entscheidungen, Erinnerungen)</span>
-            <ChannelSelect id="logChannelId" name="logChannelId" channels={channels} defaultValue={config.logChannelId} emptyLabel="— kein Log —" className="max-w-md" />
+            <ChannelSelect id="logChannelId" create={{ guildId, preset: 'teamLog' }} name="logChannelId" channels={channels} defaultValue={config.logChannelId} emptyLabel="— kein Log —" className="max-w-md" />
           </label>
           <div className="grid gap-1.5 text-sm">
             <span className="font-semibold">Prüfer-Rollen</span>
@@ -54,7 +54,7 @@ export function TeamSettingsForm({
         <SectionCard title="„Jetzt bewerben“-Panel" description="Eine Nachricht in Discord mit Knopf zur Bewerbungsseite.">
           <label className="grid gap-1.5 text-sm">
             <span className="font-semibold">Kanal</span>
-            <ChannelSelect id="panelChannelId" name="panelChannelId" channels={channels} defaultValue={config.panelChannelId} emptyLabel="— Kanal wählen —" className="max-w-md" />
+            <ChannelSelect id="panelChannelId" create={{ guildId, preset: 'teamPanel' }} name="panelChannelId" channels={channels} defaultValue={config.panelChannelId} emptyLabel="— Kanal wählen —" className="max-w-md" />
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-semibold">Text</span>

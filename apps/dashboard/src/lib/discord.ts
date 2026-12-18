@@ -425,3 +425,8 @@ export async function botRest<T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'P
   }
   throw new Error('Discord bremst gerade (zu viele Anfragen) – bitte gleich noch einmal versuchen.');
 }
+
+/** ID des Bot-Users (= Application-ID) – z. B. für Kanal-Rechte des Bots */
+export async function botUserId(): Promise<string> {
+  return (await discordCredentials()).clientId;
+}

@@ -41,7 +41,7 @@ export function TicketsForm({
             </label>
             <label className="grid gap-1.5 text-sm">
               <span className="font-semibold">Log-Kanal (Öffnen, Schließen, Transcripts)</span>
-              <ChannelSelect id="logChannelId" name="logChannelId" channels={channels} defaultValue={config.logChannelId} emptyLabel="— kein Log —" />
+              <ChannelSelect id="logChannelId" create={{ guildId, preset: 'ticketLog' }} name="logChannelId" channels={channels} defaultValue={config.logChannelId} emptyLabel="— kein Log —" />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-[1fr_auto]">

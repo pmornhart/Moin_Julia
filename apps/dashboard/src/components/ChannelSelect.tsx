@@ -1,4 +1,6 @@
+import type { AutoChannelKey } from '@moin/shared';
 import type { ChannelOption } from '@/lib/discord';
+import { CreateChannelButton } from './CreateChannelButton';
 
 const TYPE_PREFIX: Record<number, string> = { 0: '#', 4: '📁', 5: '📢', 2: '🔊', 13: '🎙️', 15: '🗂️' };
 
@@ -12,6 +14,7 @@ export function ChannelSelect({
   types = [0, 5],
   className = '',
   label,
+  create,
 }: {
   id: string;
   name: string;
@@ -22,6 +25,8 @@ export function ChannelSelect({
   className?: string;
   /** Name für Screenreader, wenn kein sichtbares <label> drumherum steht */
   label?: string;
+  /** „✨ Erstellen“-Knopf daneben: legt den Kanal nach dieser Vorlage an (0.83.0) */
+  create?: { guildId: string; preset: AutoChannelKey };
 }) {
   const visible = channels.filter((c) => types.includes(c.type));
   const groups = new Map<string, ChannelOption[]>();
@@ -31,7 +36,7 @@ export function ChannelSelect({
   }
   const known = defaultValue === null || visible.some((c) => c.id === defaultValue);
 
-  return (
+  const select = (
     <select id={id} name={name} defaultValue={defaultValue ?? ''} aria-label={label} className={`input ${className}`}>
       <option value="">{emptyLabel}</option>
       {!known && <option value={defaultValue}>Unbekannter Kanal ({defaultValue})</option>}
@@ -45,5 +50,12 @@ export function ChannelSelect({
         </optgroup>
       ))}
     </select>
+  );
+  if (!create) return select;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {select}
+      <CreateChannelButton guildId={create.guildId} preset={create.preset} selectId={id} label={label ?? emptyLabel} />
+    </span>
   );
 }

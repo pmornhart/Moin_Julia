@@ -225,7 +225,7 @@ export function JuliaForm({
               <NumberField name="warnAtPercent" label="Warnen ab" defaultValue={config.warnAtPercent} min={10} max={99} suffix="%" />
               <label className="grid gap-1.5 text-sm">
                 <span className="text-fog-300">Warnung in</span>
-                <ChannelSelect id="logChannelId" name="logChannelId" channels={channels} defaultValue={config.logChannelId || null} emptyLabel="— keine Warnung —" />
+                <ChannelSelect id="logChannelId" create={{ guildId, preset: 'juliaLog' }} name="logChannelId" channels={channels} defaultValue={config.logChannelId || null} emptyLabel="— keine Warnung —" />
               </label>
             </div>
           )}
@@ -282,7 +282,7 @@ export function JuliaForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1.5 text-sm">
               <span className="font-semibold">Melden in</span>
-              <ChannelSelect id="insultGuard.logChannelId" name="insultGuard.logChannelId" channels={channels} defaultValue={config.insultGuard.logChannelId || null} emptyLabel="— wie Julias Warn-Kanal —" />
+              <ChannelSelect id="insultGuard.logChannelId" create={{ guildId, preset: 'juliaLog' }} name="insultGuard.logChannelId" channels={channels} defaultValue={config.insultGuard.logChannelId || null} emptyLabel="— wie Julias Warn-Kanal —" />
             </label>
             <label className="grid gap-1.5 text-sm" title="Zusätzlich zur eingebauten Liste, durch Komma getrennt">
               <span className="font-semibold">Eigene Wörter</span>

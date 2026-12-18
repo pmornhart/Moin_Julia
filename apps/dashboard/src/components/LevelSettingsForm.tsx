@@ -110,7 +110,7 @@ export function LevelSettingsForm({
             {mode === 'channel' && (
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Kanal</span>
-                <ChannelSelect id="levelUpChannelId" name="levelUpChannelId" channels={channels} defaultValue={config.levelUpChannelId || null} emptyLabel="— Kanal wählen —" className="max-w-xs" />
+                <ChannelSelect id="levelUpChannelId" create={{ guildId, preset: 'levelUp' }} name="levelUpChannelId" channels={channels} defaultValue={config.levelUpChannelId || null} emptyLabel="— Kanal wählen —" className="max-w-xs" />
               </label>
             )}
           </div>

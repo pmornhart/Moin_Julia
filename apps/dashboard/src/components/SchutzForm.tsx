@@ -74,7 +74,7 @@ export function SchutzForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1.5">
               <span className="font-semibold">Alarm-Kanal</span>
-              <ChannelSelect id="alertChannelId" name="alertChannelId" channels={channels} defaultValue={config.alertChannelId} emptyLabel="— kein Alarm-Kanal —" />
+              <ChannelSelect id="alertChannelId" create={{ guildId, preset: 'alerts' }} name="alertChannelId" channels={channels} defaultValue={config.alertChannelId} emptyLabel="— kein Alarm-Kanal —" />
             </label>
             <label className="grid gap-1.5">
               <span className="font-semibold">Rolle anpingen</span>
@@ -179,7 +179,7 @@ export function SchutzForm({
                 </label>
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-semibold">Kanal für das Panel</span>
-                  <ChannelSelect id="verification.channelId" name="verification.channelId" channels={channels} defaultValue={verification.channelId} emptyLabel="— Kanal wählen —" />
+                  <ChannelSelect id="verification.channelId" create={{ guildId, preset: 'verify' }} name="verification.channelId" channels={channels} defaultValue={verification.channelId} emptyLabel="— Kanal wählen —" />
                 </label>
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-semibold">Art</span>

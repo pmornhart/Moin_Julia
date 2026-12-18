@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.83.0',
+    date: '2026-12-18',
+    title: 'Kanäle per Knopf',
+    changes: [
+      { type: 'neu', text: '„✨ Erstellen“ neben den Kanal-Auswahlen: legt den passenden Kanal (z. B. #level-ups, #willkommen, #mod-log) automatisch an, trägt ihn ein und speichert' },
+      { type: 'neu', text: 'Kanäle kommen in Ordner: öffentliche in „🤖 Moin Julia“, Team-Kanäle in „🛡️ Team“ (nur für Admins und Moderatoren sichtbar)' },
+      { type: 'besser', text: 'Gibt es den Kanal schon, wird der vorhandene genommen – keine doppelten Kanäle' },
+    ],
+  },
+  {
     version: '0.82.0',
     date: '2026-12-18',
     title: 'Spam-Sperre',

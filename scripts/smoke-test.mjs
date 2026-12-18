@@ -116,6 +116,14 @@ await page.getByRole('button', { name: 'Speichern' }).click();
 await page.getByText(/Gespeichert/).waitFor();
 await page.reload();
 check((await page.inputValue('#modLogChannelId')) === '100000000000000028', 'Mod-Log-Kanal gespeichert');
+// Kanäle per Knopf (0.83.0): vorhandener #mod-log wird erkannt, eingetragen und gleich gespeichert
+await page.selectOption('#modLogChannelId', '');
+await page.getByRole('button', { name: /^Kanal erstellen/ }).click();
+await page.getByText('#mod-log gab es schon').waitFor();
+check((await page.inputValue('#modLogChannelId')) === '100000000000000028', '„✨ Erstellen“ erkennt den vorhandenen #mod-log und wählt ihn aus');
+await page.waitForTimeout(600);
+await page.reload();
+check((await page.inputValue('#modLogChannelId')) === '100000000000000028', '„✨ Erstellen“ speichert gleich mit');
 check((await page.inputValue('textarea[name="badWords.words"]')) === 'doofwort\n*schimpf*', 'Schimpfwort-Liste gespeichert');
 check((await page.locator('input[name^="esc."][name$=".warns"]').count()) === 3, 'Dritte Eskalationsstufe gespeichert');
 // Aufräumen: dritte Stufe wieder entfernen
@@ -377,6 +385,14 @@ await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
 await page.reload();
 check(await page.locator('input[name="reviewerRoleIds"]').first().isChecked(), 'Prüfer-Rolle gespeichert');
+{
+  // Neuer Kanal per Knopf: landet im Ordner „🤖 Moin Julia“ und wird ausgewählt
+  await page.getByRole('button', { name: /^Kanal erstellen/ }).nth(1).click();
+  await page.getByText('#bewerbungen erstellt im Ordner „🤖 Moin Julia“').waitFor();
+  const picked = await page.locator('#panelChannelId').evaluate((el) => el.options[el.selectedIndex]?.textContent ?? '');
+  check(picked.includes('bewerbungen'), '„✨ Erstellen“ legt #bewerbungen im Ordner an und wählt ihn aus');
+  await page.waitForTimeout(600);
+}
 
 const posTitle = `Event-Team ${Date.now() % 1e6}`;
 await page.goto(`${overview}/team/stellen?stelle=neu`);

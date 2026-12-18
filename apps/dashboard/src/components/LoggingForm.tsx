@@ -37,7 +37,7 @@ export function LoggingForm({
             Hierhin geht alles, was keinen eigenen Kanal hat. Tipp: einen Kanal nur für das Team anlegen, z. B. <code>#mod-log</code>.
           </p>
           <ChannelSelect
-            id="defaultChannelId"
+            id="defaultChannelId" create={{ guildId, preset: 'serverLog' }}
             name="defaultChannelId"
             channels={channels}
             defaultValue={config.defaultChannelId}

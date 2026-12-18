@@ -76,7 +76,7 @@ export function WillkommenForm({
           <ToggleRow name="welcome.enabled" label="Willkommensnachricht senden" defaultChecked={config.welcome.enabled} />
           <label className="grid max-w-md gap-1.5 text-sm">
             <span className="font-semibold">Kanal</span>
-            <ChannelSelect id="welcome.channelId" name="welcome.channelId" channels={channels} defaultValue={config.welcome.channelId} emptyLabel="— Kanal wählen —" />
+            <ChannelSelect id="welcome.channelId" create={{ guildId, preset: 'welcome' }} name="welcome.channelId" channels={channels} defaultValue={config.welcome.channelId} emptyLabel="— Kanal wählen —" />
           </label>
           <div className="grid gap-4 rounded-xl border border-ink-700 p-4">
             <label className="flex items-center gap-2 text-sm font-semibold">
@@ -140,7 +140,7 @@ export function WillkommenForm({
           <ToggleRow name="leave.enabled" label="Abschiedsnachricht senden" defaultChecked={config.leave.enabled} />
           <label className="grid max-w-md gap-1.5 text-sm">
             <span className="font-semibold">Kanal</span>
-            <ChannelSelect id="leave.channelId" name="leave.channelId" channels={channels} defaultValue={config.leave.channelId} emptyLabel="— Kanal wählen —" />
+            <ChannelSelect id="leave.channelId" create={{ guildId, preset: 'leave' }} name="leave.channelId" channels={channels} defaultValue={config.leave.channelId} emptyLabel="— Kanal wählen —" />
           </label>
           <EmbedEditor guildId={guildId} name="leave.template" initial={config.leave.template} />
         </SectionCard>

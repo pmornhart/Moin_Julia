@@ -120,3 +120,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | NVIDIA schnell 0.80.1 | 18.12.2026 | Julia mit NVIDIA: zu langsames Modell → automatisch schnelles Ausweich-Modell, neuer Standard glm-5.3-flash | – | – |
 | Chat-/Voice-Level 0.81.0 | 18.12.2026 | 💬 Chat-Level und 🎙️ Voice-Level mit eigenen Rollen, Bestenlisten (Dashboard, öffentlich, /bestenliste art) und Meldung | [Bild](img/99-chat-voice-level.png) | [99-chat-voice-level.md](99-chat-voice-level.md) |
 | Spam-Sperre 0.82.0 | 18.12.2026 | 🧱 Spam-Sperre bei Nachrichten-Flut (Langsam-Modus überall, Einladungen pausieren), Notfall-Knopf, Stufen für Spammer | [Bild](img/100-spam-sperre.png) | [100-spam-sperre.md](100-spam-sperre.md) |
+| Kanäle per Knopf 0.83.0 | 18.12.2026 | ✨ „Erstellen“ neben den Kanal-Auswahlen: Kanal im Ordner („🤖 Moin Julia“ / „🛡️ Team“) anlegen, eintragen, speichern | [Bild](img/101-kanaele-per-knopf.png) | [101-kanaele-per-knopf.md](101-kanaele-per-knopf.md) |

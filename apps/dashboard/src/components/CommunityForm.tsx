@@ -1,5 +1,7 @@
 'use client';
 
+import type { AutoChannelKey } from '@moin/shared';
+
 import { useActionState, useState } from 'react';
 import type { CommunityConfig } from '@moin/shared';
 import { resetCounting, saveCommunitySettings } from '@/app/g/[guildId]/community/actions';
@@ -39,7 +41,7 @@ export function CommunityForm({
   const [state, action, pending] = useActionState<ActionResult | null, FormData>((_p, form) => saveCommunitySettings(guildId, form), null);
   const [voteChannelId, setVoteChannelId] = useState(config.suggestions.voteChannelId);
   const roleChips =roles.map((r) => ({ id: r.id, label: r.name, color: r.color }));
-  const channelPick = (name: string, value: string, label = 'Kanal') => <ChannelSelect id={name} name={name} channels={channels} defaultValue={value || null} emptyLabel="— Kanal wählen —" className="max-w-md" label={label} />;
+  const channelPick = (name: string, value: string, label = 'Kanal', preset?: AutoChannelKey) => <ChannelSelect id={name} name={name} create={preset ? { guildId, preset } : undefined} channels={channels} defaultValue={value || null} emptyLabel="— Kanal wählen —" className="max-w-md" label={label} />;
 
   return (
     <KeepForm action={action} className="grid max-w-4xl gap-6">
@@ -49,7 +51,7 @@ export function CommunityForm({
             <div className="grid gap-4">
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Glückwünsche in</span>
-                {channelPick('birthdays.channelId', config.birthdays.channelId)}
+                {channelPick('birthdays.channelId', config.birthdays.channelId, 'Geburtstags-Kanal', 'birthdays')}
               </label>
               <div className="flex flex-wrap items-end gap-4">
                 <label className="grid gap-1.5 text-sm">
@@ -69,7 +71,7 @@ export function CommunityForm({
         <SectionCard title="🔢 Zähl-Kanal" description={`Alle zählen gemeinsam hoch – jede Nachricht muss die nächste Zahl sein. Stand: ${counting.current} · Rekord: ${counting.record}`}>
           <ToggleRow name="counting.enabled" label="Zählen an" defaultChecked={config.counting.enabled}>
             <div className="grid gap-3">
-              {channelPick('counting.channelId', config.counting.channelId, 'Zähl-Kanal')}
+              {channelPick('counting.channelId', config.counting.channelId, 'Zähl-Kanal', 'counting')}
               <Check name="counting.resetOnFail" label="Bei Fehler wieder bei 1 anfangen" defaultChecked={config.counting.resetOnFail} />
               <Check name="counting.allowDouble" label="Dieselbe Person darf zweimal hintereinander zählen" defaultChecked={config.counting.allowDouble} />
               <Check name="counting.deleteWrong" label="Falsche Nachrichten und Text ohne Zahl löschen (statt ❌)" defaultChecked={config.counting.deleteWrong} />
@@ -90,14 +92,14 @@ export function CommunityForm({
                 <span className="font-semibold">Name des Hauptbereichs</span>
                 <input name="suggestions.name" defaultValue={config.suggestions.name} maxLength={40} className="input" />
               </label>
-              {channelPick('suggestions.channelId', config.suggestions.channelId, 'Vorschlags-Kanal')}
+              {channelPick('suggestions.channelId', config.suggestions.channelId, 'Vorschlags-Kanal', 'suggestions')}
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Team-Kanal zum Entscheiden (optional)</span>
-                <ChannelSelect id="suggestions.staffChannelId" name="suggestions.staffChannelId" channels={channels} defaultValue={config.suggestions.staffChannelId || null} emptyLabel="— keiner: Knöpfe direkt unter dem Vorschlag —" className="max-w-md" label="Team-Kanal" />
+                <ChannelSelect id="suggestions.staffChannelId" create={{ guildId, preset: 'suggestionsStaff' }} name="suggestions.staffChannelId" channels={channels} defaultValue={config.suggestions.staffChannelId || null} emptyLabel="— keiner: Knöpfe direkt unter dem Vorschlag —" className="max-w-md" label="Team-Kanal" />
               </label>
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Ergebnis-Kanal für angenommene/abgelehnte Vorschläge (optional)</span>
-                <ChannelSelect id="suggestions.resultChannelId" name="suggestions.resultChannelId" channels={channels} defaultValue={config.suggestions.resultChannelId || null} emptyLabel="— keiner —" className="max-w-md" label="Ergebnis-Kanal" />
+                <ChannelSelect id="suggestions.resultChannelId" create={{ guildId, preset: 'suggestionResults' }} name="suggestions.resultChannelId" channels={channels} defaultValue={config.suggestions.resultChannelId || null} emptyLabel="— keiner —" className="max-w-md" label="Ergebnis-Kanal" />
               </label>
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Abstimmungs-Kanal (optional)</span>
@@ -128,7 +130,7 @@ export function CommunityForm({
         <SectionCard title="⭐ Starboard" description="Nachrichten mit genug Reaktionen landen im Starboard-Kanal – die Highlights des Servers.">
           <ToggleRow name="starboard.enabled" label="Starboard an" defaultChecked={config.starboard.enabled}>
             <div className="grid gap-4">
-              {channelPick('starboard.channelId', config.starboard.channelId, 'Starboard-Kanal')}
+              {channelPick('starboard.channelId', config.starboard.channelId, 'Starboard-Kanal', 'starboard')}
               <div className="flex flex-wrap items-end gap-4">
                 <label className="grid gap-1 text-sm">
                   <span className="text-fog-300">Emoji</span>
@@ -154,7 +156,7 @@ export function CommunityForm({
           <label className="grid gap-1.5 text-sm">
             <span className="font-semibold">Umfragen immer in diesem Kanal (optional)</span>
             <span className="text-xs text-fog-500">/umfrage postet dann dort – egal, wo der Befehl eingegeben wird. Leer = im selben Kanal.</span>
-            <ChannelSelect id="polls.channelId" name="polls.channelId" channels={channels} defaultValue={config.polls.channelId || null} emptyLabel="— wo der Befehl kommt —" className="max-w-md" label="Umfrage-Kanal" />
+            <ChannelSelect id="polls.channelId" create={{ guildId, preset: 'polls' }} name="polls.channelId" channels={channels} defaultValue={config.polls.channelId || null} emptyLabel="— wo der Befehl kommt —" className="max-w-md" label="Umfrage-Kanal" />
           </label>
           <p className="text-xs text-fog-500">/erinnerung kann jedes Mitglied nutzen – die Erinnerung kommt per DM.</p>
         </SectionCard>
