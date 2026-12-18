@@ -1,7 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { levelConfigSchema, levelFromXp, levelRewardsInputSchema, parseLevelConfig } from '@moin/shared';
+import { levelConfigSchema, levelFromXp, levelRewardsInputSchema, levelRolePositions, mergeLevelRewards, parseLevelConfig, parseLevelList, planLevelRoles } from '@moin/shared';
+import { DEMO_GUILD_ID } from '@/lib/demo';
+import { botApi, botRest, createGuildRole } from '@/lib/discord';
+import { botTopPosition } from '@/lib/members';
+import { cacheDel } from '@/lib/redis';
 import { requireGuildAccess } from '@/lib/access';
 import { db } from '@/lib/db';
 import { formBool, formIds, formString, getModuleRow, saveModuleConfig, sendModuleAction } from '@/lib/modules';
@@ -101,4 +105,67 @@ export async function resetAllXp(guildId: string, confirm: string): Promise<Acti
   await sendModuleAction(guildId, 'level', 'sync-roles', session.userId);
   done(guildId);
   return { ok: true, message: `${count} Einträge gelöscht – alle starten wieder bei Level 0.` };
+}
+
+/**
+ * 🪄 Level-Rollen automatisch erstellen (0.80.0): legt Rollen für die Level an (oder nimmt gleichnamige),
+ * sortiert sie (höheres Level weiter oben) und trägt sie als Belohnung ein.
+ */
+export async function createLevelRoles(guildId: string, input: { levels: string; template: string; hoist: boolean }): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const levels = parseLevelList(input.levels);
+  if (!levels.length) return { ok: false, message: 'Bitte mindestens ein Level eintragen (z. B. 5, 10, 20).' };
+  const template = input.template.slice(0, 90);
+  const warnings: string[] = [];
+  let created = 0;
+  let reused = 0;
+  const added: { level: number; roleId: string }[] = [];
+  try {
+    if (guildId === DEMO_GUILD_ID) {
+      for (const item of planLevelRoles(levels, template, [])) {
+        added.push({ level: item.level, roleId: await createGuildRole(guildId, item.name) });
+        created++;
+      }
+    } else {
+      const roles = await botApi<{ id: string; name: string; position: number; managed: boolean; permissions: string }[]>(`/guilds/${guildId}/roles`);
+      const botTop = await botTopPosition(guildId, roles.map((r) => ({ ...r, permissions: r.permissions ?? '0' })));
+      for (const item of planLevelRoles(levels, template, roles)) {
+        if (item.existingId) {
+          const pos = roles.find((r) => r.id === item.existingId)?.position ?? 0;
+          if (pos >= botTop) warnings.push(`„${item.name}“ steht über der Bot-Rolle – bitte in Discord darunter ziehen.`);
+          added.push({ level: item.level, roleId: item.existingId });
+          reused++;
+          continue;
+        }
+        const role = await botRest<{ id: string }>('POST', `/guilds/${guildId}/roles`, { name: item.name, color: item.color, permissions: '0', hoist: input.hoist, mentionable: false }, 'Level-Rollen (Dashboard)');
+        if (role) {
+          added.push({ level: item.level, roleId: role.id });
+          created++;
+        }
+      }
+      // Reihenfolge: höheres Level weiter oben (nur Rollen unter dem Bot lassen sich verschieben)
+      try {
+        const fresh = await botApi<{ id: string; position: number }[]>(`/guilds/${guildId}/roles`);
+        const movable = fresh.filter((r) => r.position < botTop);
+        const positions = levelRolePositions(movable, new Map(added.map((a) => [a.roleId, a.level])));
+        if (positions.length) await botRest('PATCH', `/guilds/${guildId}/roles`, positions, 'Level-Rollen sortieren (Dashboard)');
+      } catch {
+        warnings.push('Die Reihenfolge konnte nicht angepasst werden – bitte in Discord prüfen.');
+      }
+      await cacheDel(`moin:dash:roles:${guildId}`).catch(() => undefined);
+      await cacheDel(`moin:dash:rawroles:${guildId}`).catch(() => undefined);
+    }
+  } catch (e) {
+    if (!added.length) return { ok: false, message: e instanceof Error ? e.message : 'Rollen konnten nicht angelegt werden.' };
+    warnings.push(e instanceof Error ? e.message : 'Nicht alle Rollen konnten angelegt werden.');
+  }
+  const current = await currentConfig(guildId);
+  const config = { ...current, rewards: mergeLevelRewards(current.rewards, added) };
+  const delivered = await saveModuleConfig(guildId, 'level', config, session.userId);
+  if (delivered) await sendModuleAction(guildId, 'level', 'sync-roles', session.userId);
+  done(guildId);
+  revalidatePath(`/g/${guildId}/level/belohnungen`);
+  const parts = [`${created} Rolle(n) angelegt`, reused ? `${reused} vorhandene übernommen` : '', 'als Belohnung eingetragen'].filter(Boolean).join(', ');
+  return { ok: warnings.length === 0, message: `${parts}.${warnings.length ? ' ' + warnings.join(' ') : ''}` };
 }

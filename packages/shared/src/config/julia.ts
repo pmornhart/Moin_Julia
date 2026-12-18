@@ -163,6 +163,8 @@ export const juliaConfigSchema = z.object({
   insultGuard: juliaInsultSchema,
   /** Julia spricht im Sprachkanal (/julia sprich) */
   voice: juliaVoiceSchema,
+  /** Neue Sprachkanäle: dem Bot automatisch Zugang geben (Verbinden, Sprechen, Sprach-Chat) – 0.80.0 */
+  voiceAccessAuto: z.boolean().default(true),
   // Herrscher (wen Julia verehrt) legt nur der Instanz-Admin fest – instanzweit, siehe royal.ts
 });
 export type JuliaConfig = z.infer<typeof juliaConfigSchema>;

@@ -86,7 +86,14 @@ async function createChannelFor(bot: BotContext, member: GuildMember, hub: TempV
   }
   overwrites.push(
     { id: member.id, allow: PermissionFlagsBits.ViewChannel | PermissionFlagsBits.Connect | PermissionFlagsBits.Speak | PermissionFlagsBits.Stream, type: 1 },
-    { id: me.id, allow: PermissionFlagsBits.ViewChannel | PermissionFlagsBits.Connect | PermissionFlagsBits.ManageChannels | PermissionFlagsBits.MoveMembers, type: 1 },
+    // Bot: verwalten + Julia/Musik (Sprechen, Sprachaktivierung, Sprach-Chat) – nur Rechte, die er selbst hat
+    {
+      id: me.id,
+      allow:
+        (PermissionFlagsBits.ViewChannel | PermissionFlagsBits.Connect | PermissionFlagsBits.ManageChannels | PermissionFlagsBits.MoveMembers) |
+        ((PermissionFlagsBits.Speak | PermissionFlagsBits.UseVAD | PermissionFlagsBits.SendMessages | PermissionFlagsBits.ReadMessageHistory | PermissionFlagsBits.EmbedLinks | PermissionFlagsBits.AttachFiles) & (me.permissions?.bitfield ?? 0n)),
+      type: 1,
+    },
   );
   if (hub.startLocked) overwrites.push({ id: guild.roles.everyone.id, deny: PermissionFlagsBits.Connect, type: 0 });
 

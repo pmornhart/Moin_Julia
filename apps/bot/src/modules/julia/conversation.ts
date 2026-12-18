@@ -19,6 +19,7 @@ import { afterWakeWord, isOnlyWakeWord, LISTEN_IDLE_MS, SttError, sttProblem, MA
 import { pausedByMaintenance } from '../../core/maintenance.js';
 import type { BotContext } from '../../core/types.js';
 import { synthesize } from './voice.js';
+import { ensureVoiceAccess } from '../../core/voice-access.js';
 
 /**
  * Mit Julia im Call reden (Wunsch Philip, 13.10.):
@@ -63,6 +64,7 @@ export class Conversation {
 
   async start(): Promise<void> {
     sessions.set(this.guild.id, this);
+    await ensureVoiceAccess(this.channel);
     this.connection = joinVoiceChannel({ channelId: this.channel.id, guildId: this.guild.id, adapterCreator: this.guild.voiceAdapterCreator, selfDeaf: false, selfMute: false });
     // Netzwerkfehler (UDP …) dürfen den Bot nicht abstürzen lassen
     this.connection.on('error', (error) => this.bot.logger.warn({ err: error, guildId: this.guild.id }, 'Julia-Gespräch: Fehler der Sprachverbindung'));

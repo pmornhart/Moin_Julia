@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { ensureVoiceAccess } from '../../core/voice-access.js';
 import { AudioPlayerStatus, createAudioPlayer, createAudioResource, entersState, getVoiceConnection, joinVoiceChannel, StreamType, VoiceConnectionStatus } from '@discordjs/voice';
 import type { VoiceBasedChannel } from 'discord.js';
 import { loadGuildSecrets, loadSettings } from '@moin/db';
@@ -21,6 +22,7 @@ export async function synthesize(bot: BotContext, guildId: string, voice: JuliaV
 /** Audio im Sprachkanal abspielen, danach wieder gehen (höchstens 90 s) */
 export async function playOnce(channel: VoiceBasedChannel, audio: Buffer): Promise<'spoken' | 'busy'> {
   if (getVoiceConnection(channel.guild.id)) return 'busy';
+  await ensureVoiceAccess(channel);
   const connection = joinVoiceChannel({ channelId: channel.id, guildId: channel.guild.id, adapterCreator: channel.guild.voiceAdapterCreator, selfDeaf: true, selfMute: false });
   const player = createAudioPlayer();
   try {

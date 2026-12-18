@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type Guild, type GuildMember, type Message } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type Guild, type GuildBasedChannel, type GuildMember, type Message } from 'discord.js';
 import { loadGuildSecrets, loadSettings, saveSettings } from '@moin/db';
 import {
   API_LIMIT_WARN_PERCENT,
@@ -62,6 +62,7 @@ import {
 } from '@moin/shared';
 import type { BotContext, BotModule, CommandContext, SlashCommand } from '../../core/types.js';
 import { recordHeal } from '../../core/self-heal.js';
+import { ensureVoiceAccess, isVoiceAccessChannel } from '../../core/voice-access.js';
 import { actionPrompt, canCreateAdminRole, juliaHas, onActionButton } from './actions.js';
 import { applySetting, canConfigure, isSensitiveSetting, onUndoButton, settingResult, settingsCatalog } from './settings.js';
 import { conversationIn, forceStopAllConversations, startConversation, stopAllConversations } from './conversation.js';
@@ -418,6 +419,8 @@ export async function askJulia(
   } catch (error) {
     bot.logger.warn({ err: error, guildId: input.guild.id }, 'Julia: Anfrage fehlgeschlagen');
     if (error instanceof JuliaError && error.kind === 'auth') return { kind: 'notice', key: 'julia.notConnected' };
+    // Grund mitschicken (z. B. „Modell unbekannt“, „Limit erreicht“) – sonst sieht man ihn nur im Bot-Log
+    if (error instanceof JuliaError && error.message) return { kind: 'notice', key: 'julia.errorReason', vars: { reason: error.message.slice(0, 300) } };
     return { kind: 'notice', key: 'julia.error' };
   }
 }
@@ -966,5 +969,14 @@ export const juliaModule: BotModule = {
       (m) => m.guildId,
       (m) => void onMessage(bot, m).catch((error: unknown) => bot.logger.warn({ err: error }, 'Julia: Nachricht fehlgeschlagen')),
     );
+    // Neue/geänderte Sprachkanäle: dem Bot Zugang geben (Schalter im Dashboard, Standard an) – 0.80.0
+    const autoAccess = async (channel: GuildBasedChannel) => {
+      if (!channel || !isVoiceAccessChannel(channel) || !('guild' in channel)) return;
+      if (!(await juliaConfig(bot, channel.guild.id)).voiceAccessAuto) return;
+      const result = await ensureVoiceAccess(channel, 'Julia: neuer Sprachkanal');
+      if (result === 'fixed') bot.logger.info({ guildId: channel.guild.id, channelId: channel.id }, 'Julia: Zugang zum Sprachkanal eingerichtet');
+    };
+    on('channelCreate', (c) => c?.guild?.id ?? null, (c) => void autoAccess(c).catch(() => undefined));
+    on('channelUpdate', (_old, c) => (c && 'guild' in c ? c.guild.id : null), (_old, c) => void (c && 'guild' in c ? autoAccess(c as GuildBasedChannel) : Promise.resolve()).catch(() => undefined));
   },
 };

@@ -27,7 +27,7 @@ function setup(config: Record<string, unknown>) {
     modules: { config: async (_g: string, _m: string, parse: (raw: unknown) => unknown) => parse({ chatChannelIds: [CHAT], logChannelId: LOG, userCooldownSeconds: 0, ...config }), locale: async () => 'de' },
   } as unknown as BotContext;
   let handler: ((m: unknown) => void) | undefined;
-  juliaModule.setup!({ bot, on: ((_event: string, _g: unknown, fn: (m: unknown) => void) => (handler = fn)) as never } as unknown as Parameters<NonNullable<typeof juliaModule.setup>>[0] as never as ModuleSetup);
+  juliaModule.setup!({ bot, on: ((event: string, _g: unknown, fn: (m: unknown) => void) => { if (event === 'messageCreate') handler = fn; }) as never } as unknown as Parameters<NonNullable<typeof juliaModule.setup>>[0] as never as ModuleSetup);
   const send = async (text: string, authorId = '100000000000000300') => {
     const msg = {
       id: '1',

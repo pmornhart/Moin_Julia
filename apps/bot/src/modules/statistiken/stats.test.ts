@@ -97,3 +97,19 @@ describe('Statistiken im Bot', () => {
     expect(w.statChannel.name).toBe('👥 2.002');
   });
 });
+
+describe('Bots zählen (0.80.0)', () => {
+  it('lädt fehlende Mitglieder nach (höchstens alle 30 Minuten), damit {bots}/{humans} stimmen', async () => {
+    const { ensureMembersCached } = await import('./index.js');
+    const fetch = vi.fn(async () => undefined);
+    const guild = { id: '900000000000000009', memberCount: 10, members: { cache: { size: 2 }, fetch } } as never;
+    await ensureMembersCached(guild, 100_000_000);
+    await ensureMembersCached(guild, 100_000_000 + 60_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await ensureMembersCached(guild, 100_000_000 + 31 * 60_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const full = { id: '900000000000000010', memberCount: 2, members: { cache: { size: 2 }, fetch } } as never;
+    await ensureMembersCached(full, 500_000_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});

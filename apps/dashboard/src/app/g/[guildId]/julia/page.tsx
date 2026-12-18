@@ -6,11 +6,12 @@ import { ModuleTabs } from '@/components/ModuleTabs';
 import { RoyalSettings } from '@/components/RoyalSettings';
 import { VoiceSettings } from '@/components/VoiceSettings';
 import { ActionButton } from '@/components/ActionButton';
-import { resetChannelMode } from './actions';
+import { VoiceAccessCard } from '@/components/VoiceAccessCard';
+import { resetChannelMode, runJuliaVoiceAccess, setJuliaVoiceAccessAuto } from './actions';
 import { requireGuildAccess } from '@/lib/access';
-import { appSettings } from '@/lib/config';
+import { appSettings, oauthRedirectUri } from '@/lib/config';
 import { db } from '@/lib/db';
-import { fetchGuildChannels, fetchGuildRoles, memberNames, type ChannelOption, type DiscordRole } from '@/lib/discord';
+import { fetchGuildChannels, fetchGuildRoles, inviteUrl, memberNames, type ChannelOption, type DiscordRole } from '@/lib/discord';
 import { getModuleRow } from '@/lib/modules';
 import { juliaTabs } from '@/lib/tabs';
 
@@ -120,6 +121,15 @@ export default async function JuliaPage({ params }: { params: Promise<{ guildId:
         flirtyInfo={{ nsfwChannels: channels.filter((c) => c.nsfw).map((c) => c.name).slice(0, 10), consents: flirtyConsents }}
         connected={{ anthropic: !!settings.anthropicApiKey || !!own?.anthropicApiKey, serverKeys: Object.entries(own ?? {}).filter(([, v]) => !!v).map(([k]) => k.replace(/ApiKey$/, '')), ollama: parseOllamaEndpoints(settings.ollamaEndpoints, { url: settings.ollamaUrl, model: settings.ollamaModel }).map(({ id, name, model }) => ({ id, name, model })) }}
       />
+      <div className="mt-6 max-w-4xl">
+        <VoiceAccessCard
+          canEdit={canEdit}
+          auto={config.voiceAccessAuto}
+          run={runJuliaVoiceAccess.bind(null, guildId)}
+          setAuto={setJuliaVoiceAccessAuto.bind(null, guildId)}
+          reinviteUrl={settings.discordClientId ? inviteUrl(settings.discordClientId, guildId, await oauthRedirectUri()) : null}
+        />
+      </div>
       <div className="mt-6 max-w-4xl">
         <VoiceSettings
           guildId={guildId}

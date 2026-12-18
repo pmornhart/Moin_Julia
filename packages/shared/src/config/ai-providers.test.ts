@@ -61,6 +61,11 @@ describe('Weitere KI-Anbieter (OpenAI-kompatibel)', () => {
         throw new Error('ECONNREFUSED');
       }),
     ).toBe('unreachable');
+    // Zeitlimit: eigene, verständliche Meldung (0.80.0)
+    const slow = await compatChat(target, [], async () => {
+      throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+    }, never).catch((e: CompatError) => e.message);
+    expect(slow).toContain('zu lange gebraucht');
   });
 
   it('Modell-Liste: sortiert, ohne Doppelte, Gemini-Präfix „models/“ entfernt', async () => {

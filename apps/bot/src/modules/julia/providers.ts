@@ -82,7 +82,7 @@ export async function claudeComplete(
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) throw new JuliaError('auth', 'Der Anthropic-Schlüssel ist ungültig oder gesperrt.');
     if (error instanceof Anthropic.RateLimitError) throw new JuliaError('rate', 'Anthropic: zu viele Anfragen – kurz warten.');
     if (error instanceof Anthropic.APIConnectionError || error instanceof Anthropic.InternalServerError) throw new JuliaError('unavailable', 'Anthropic ist gerade nicht erreichbar.');
-    if (error instanceof Anthropic.APIError) throw new JuliaError('other', `Anthropic-Fehler ${error.status ?? ''}`.trim());
+    if (error instanceof Anthropic.APIError) throw new JuliaError('other', `Anthropic-Fehler ${error.status ?? ''}${error.message ? `: ${error.message.replace(/^\d{3}\s*/, '').slice(0, 160)}` : ''}`.trim());
     throw error;
   }
 }

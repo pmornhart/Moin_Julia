@@ -21,6 +21,7 @@ import { recordHeal } from '../../core/self-heal.js';
 import { MusicQueue, type Track } from './queue.js';
 import { openStream, spawnFfmpeg } from './source.js';
 import { ytRelated, ytSearch, ytStream } from './youtube.js';
+import { ensureVoiceAccess } from '../../core/voice-access.js';
 
 /**
  * Ein Player pro Server: Sprachverbindung, Warteschlange, Lautstärke, Effekte, Wiederholen,
@@ -111,6 +112,7 @@ export class GuildMusic {
     const other = getVoiceConnection(this.guild.id);
     if (other && other !== this.connection && other.state.status !== VoiceConnectionStatus.Destroyed) throw new Error('Der Bot ist gerade in einem anderen Sprachkanal beschäftigt (z. B. Julia-Gespräch) – erst dort beenden.');
     this.connection?.destroy();
+    await ensureVoiceAccess(channel, 'Musik: Zugang zum Sprachkanal');
     const connection = joinVoiceChannel({ channelId: channel.id, guildId: this.guild.id, adapterCreator: this.guild.voiceAdapterCreator, selfDeaf: true, selfMute: false });
     this.connection = connection;
     this.channelId = channel.id;

@@ -540,6 +540,21 @@ check((await page.getByLabel(/^Level für Belohnung/).count()) === rewardsBefore
 await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
+// 0.80.0: Level-Rollen automatisch erstellen
+await page.reload();
+const rewardsBase = await page.getByLabel(/^Level für Belohnung/).count();
+await page.getByRole('button', { name: 'Rollen erstellen …' }).click();
+await page.getByLabel('Level für die Rollen').fill('77, 88');
+await page.getByLabel('Name der Level-Rollen').fill('Stufe {level}');
+check((await page.getByRole('list', { name: 'Vorschau' }).innerText()).includes('Stufe 88'), 'Level-Rollen: Vorschau zeigt die Namen');
+await page.getByRole('button', { name: '2 Rolle(n) erstellen' }).click();
+await page.getByText(/2 Rolle\(n\) angelegt/).waitFor();
+await page.reload();
+check((await page.getByLabel(/^Level für Belohnung/).count()) === rewardsBase + 2, 'Level-Rollen erstellt und als Belohnung eingetragen');
+await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
+await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
 
 await page.goto(`${overview}/level/einstellungen`);
 await page.selectOption('select[name="levelUpMode"]', 'channel');
@@ -658,6 +673,15 @@ check(!(await page.content()).includes('2008'), 'Geburtsjahr bleibt privat');
 
 // ── Modul 10: Julia-KI ──────────────────────────────────────────────────────
 await page.goto(`${overview}/julia`);
+// 0.80.0: Zugang zu allen Sprachkanälen
+await page.getByRole('button', { name: '🪄 Jetzt einrichten' }).click();
+await page.getByRole('list', { name: 'Sprachkanäle' }).waitFor();
+check((await page.getByRole('list', { name: 'Sprachkanäle' }).innerText()).includes('freigegeben'), 'Julia: Sprachkanäle einrichten zeigt Ergebnis');
+await page.getByLabel('Neue Sprachkanäle automatisch freigeben').uncheck();
+await page.getByText('Automatik aus.').waitFor();
+await page.getByLabel('Neue Sprachkanäle automatisch freigeben').check();
+await page.getByText(/automatisch freigegeben/).first().waitFor();
+check(true, 'Julia: Automatik für neue Sprachkanäle umschaltbar');
 const juliaSwitch = page.getByRole('switch', { name: /Julia \(KI-Chat\) (ein|aus)schalten/ });
 if ((await juliaSwitch.getAttribute('aria-checked')) !== 'true') {
   await juliaSwitch.click();

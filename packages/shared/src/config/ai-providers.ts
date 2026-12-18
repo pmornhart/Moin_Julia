@@ -86,7 +86,10 @@ export async function compatChat(
       signal: timeout(),
       cache: 'no-store',
     });
-  } catch {
+  } catch (error) {
+    // Zeitlimit (große Denk-Modelle brauchen manchmal sehr lange) – nicht als „nicht erreichbar“ melden
+    const name = (error as { name?: string } | null)?.name;
+    if (name === 'TimeoutError' || name === 'AbortError') throw new CompatError('unreachable', `${target.label} hat zu lange gebraucht (Modell „${target.model}“) – ein schnelleres Modell wählen.`);
     throw new CompatError('unreachable', `${target.label} ist nicht erreichbar.`);
   }
   if (!res.ok) fail(res.status, await res.text().catch(() => ''), target.label, target.model);

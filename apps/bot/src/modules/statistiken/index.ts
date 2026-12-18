@@ -141,6 +141,18 @@ export async function voiceTick(bot: BotContext, now = new Date()): Promise<void
   }
 }
 
+const lastMemberFetch = new Map<string, number>();
+/**
+ * Bots/Menschen zählen braucht ALLE Mitglieder im Speicher – nach einem Neustart kennt der Bot sonst nur die,
+ * die gerade aktiv waren (dann stimmte {bots}/{humans} nicht). Höchstens alle 30 Minuten nachladen.
+ */
+export async function ensureMembersCached(guild: Guild, now = Date.now()): Promise<void> {
+  if (guild.members.cache.size >= guild.memberCount) return;
+  if (now - (lastMemberFetch.get(guild.id) ?? 0) < 30 * 60_000) return;
+  lastMemberFetch.set(guild.id, now);
+  await guild.members.fetch().catch(() => undefined);
+}
+
 export function statValues(guild: Guild): StatValues {
   const members = guild.memberCount;
   const bots = guild.members.cache.filter((m) => m.user.bot).size;
@@ -169,6 +181,7 @@ async function renameRound(bot: BotContext, now: () => number): Promise<number> 
     if (!(await bot.modules.isEnabled(guild.id, 'statistiken'))) continue;
     const config = await statsConfig(bot, guild.id);
     if (!config.statChannels.length) continue;
+    if (config.statChannels.some((sc) => sc.template.includes('{bots}') || sc.template.includes('{humans}'))) await ensureMembersCached(guild);
     const values = statValues(guild);
     for (const sc of config.statChannels) {
       const channel = guild.channels.cache.get(sc.channelId);
@@ -218,8 +231,8 @@ export const statistikenModule: BotModule = {
           .catch((error: unknown) => bot.logger.warn({ err: error }, 'Statistik: Nachricht nicht gezählt'));
       },
     );
-    on('guildMemberAdd', (m) => m.guild.id, (m) => buffer.member(m.guild.id, 'join'));
-    on('guildMemberRemove', (m) => m.guild.id, (m) => buffer.member(m.guild.id, 'leave'));
+    on('guildMemberAdd', (m) => m.guild.id, (m) => { if (!m.user?.bot) buffer.member(m.guild.id, 'join'); });
+    on('guildMemberRemove', (m) => m.guild.id, (m) => { if (!m.user?.bot) buffer.member(m.guild.id, 'leave'); });
   },
   onReady(bot) {
     const safe = (name: string, run: () => Promise<unknown>) => () => void run().catch((error: unknown) => bot.logger.warn({ err: error }, `Statistiken: ${name} fehlgeschlagen`));

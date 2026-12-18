@@ -519,3 +519,36 @@ export async function previewVoice(guildId: string, voiceJson: string): Promise<
     return { ok: false, message: error instanceof Error ? error.message : 'Sprachausgabe nicht erreichbar.' };
   }
 }
+
+/** Sprachkanäle: Zugang des Bots prüfen (fix = false) oder reparieren (0.80.0) */
+export async function runJuliaVoiceAccess(guildId: string, fix: boolean): Promise<ActionResult & { report?: import('@/lib/voice-access').VoiceAccessReport }> {
+  const { canEdit } = await requireGuildAccess(guildId);
+  if (fix && !canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  try {
+    const { runVoiceAccess } = await import('@/lib/voice-access');
+    const report = await runVoiceAccess(guildId, fix);
+    const fixed = report.rows.filter((r) => r.status === 'fixed').length;
+    const open = report.rows.filter((r) => r.status === 'blocked' || r.status === 'error').length;
+    revalidatePath(`/g/${guildId}/julia`);
+    const message = !report.rows.length
+      ? 'Keine Sprachkanäle gefunden.'
+      : open
+        ? `${fixed ? `${fixed} Kanal/Kanäle repariert, ` : ''}${open} brauchen noch Hilfe (siehe Liste).`
+        : fixed
+          ? `${fixed} Kanal/Kanäle repariert – Julia kommt jetzt überall rein.`
+          : 'Alles passt – Julia kommt in jeden Sprachkanal.';
+    return { ok: open === 0, message, report };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Prüfen fehlgeschlagen.' };
+  }
+}
+
+/** Neue Sprachkanäle automatisch freigeben (an/aus) */
+export async function setJuliaVoiceAccessAuto(guildId: string, on: boolean): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const current = parseJuliaConfig((await getModuleRow(guildId, 'julia')).config);
+  const delivered = await saveModuleConfig(guildId, 'julia', { ...current, voiceAccessAuto: on }, session.userId);
+  revalidatePath(`/g/${guildId}/julia`);
+  return { ok: true, message: on ? `Neue Sprachkanäle werden automatisch freigegeben${delivered ? '' : ' (nach dem Neustart des Bots)'}.` : 'Automatik aus.' };
+}

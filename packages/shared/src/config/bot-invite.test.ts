@@ -9,6 +9,8 @@ describe('Bot einladen', () => {
     expect(url.searchParams.get('scope')).toBe('bot applications.commands');
     expect(url.searchParams.get('permissions')).toBe(BOT_INVITE_PERMISSIONS);
     expect(BigInt(BOT_INVITE_PERMISSIONS) & (1n << 3n)).toBe(0n);
+    // Sprachaktivierung (0.80.0): ohne sie darf Julia im Sprachkanal nur per Push-to-Talk sprechen
+    expect(BigInt(BOT_INVITE_PERMISSIONS) & (1n << 25n)).toBe(1n << 25n);
   });
 });
 

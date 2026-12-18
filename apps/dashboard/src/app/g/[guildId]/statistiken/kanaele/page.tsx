@@ -4,7 +4,7 @@ import { ModuleTabs } from '@/components/ModuleTabs';
 import { StatChannelsEditor } from '@/components/StatChannelsEditor';
 import { requireGuildAccess } from '@/lib/access';
 import { db } from '@/lib/db';
-import { fetchGuildChannels, fetchGuildRoles, type ChannelOption } from '@/lib/discord';
+import { fetchAllMembers, fetchGuildChannels, fetchGuildRoles, type ChannelOption } from '@/lib/discord';
 import { getModuleRow } from '@/lib/modules';
 import { statsTabs } from '@/lib/tabs';
 
@@ -28,7 +28,9 @@ export default async function StatChannelsPage({ params }: { params: Promise<{ g
   const last = await db().guildStatDay.findFirst({ where: { guildId, memberCount: { gt: 0 } }, orderBy: { day: 'desc' } });
   const members = last?.memberCount ?? 0;
   // Vorschau-Zahlen: aus den letzten Statistiken (der Bot rechnet später genau)
-  const sample = { members, humans: members, bots: 0, boosts: 0, channels: channels.filter((c) => c.type !== 4).length, roles: roleCount, voice: 0 };
+  // Menschen = Mitglieder ohne Bots (fetchAllMembers lässt Bots weg); klappt das nicht, bleibt es eine Schätzung
+  const humans = await fetchAllMembers(guildId).then((m) => Math.min(members || m.length, m.length), () => members);
+  const sample = { members: Math.max(members, humans), humans, bots: Math.max(0, members - humans), boosts: 0, channels: channels.filter((c) => c.type !== 4).length, roles: roleCount, voice: 0 };
 
   return (
     <>

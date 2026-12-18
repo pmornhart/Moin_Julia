@@ -32,6 +32,20 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.80.0',
+    date: '2026-12-18',
+    title: 'Level-Rollen per Knopf, Julia in jedem Sprachkanal',
+    changes: [
+      { type: 'neu', text: 'Level → Belohnungen: „🪄 Level-Rollen automatisch erstellen“ – legt Rollen für die gewünschten Level an (Farbverlauf, ohne Rechte), sortiert sie und trägt sie als Belohnung ein' },
+      { type: 'neu', text: 'Julia: „🔊 Zugang zu allen Sprachkanälen“ – gibt dem Bot in jedem Sprachkanal Verbinden, Sprechen, Sprachaktivierung und den Sprach-Chat frei (nur für den Bot, Mitglieder-Rechte bleiben)' },
+      { type: 'neu', text: 'Neue Sprachkanäle werden automatisch freigegeben (abschaltbar); Julia und Musik prüfen den Zugang vor dem Beitreten' },
+      { type: 'besser', text: 'Eigene Sprachkanäle: der Bot darf dort auch sprechen und im Sprach-Chat schreiben' },
+      { type: 'besser', text: 'Einladungs-Rechte um „Sprachaktivierung“ ergänzt – im Dashboard gibt es dafür „Bot-Rechte erneuern“' },
+      { type: 'fix', text: 'Julia nennt bei Fehlern jetzt den Grund (z. B. Modell unbekannt, Limit erreicht, Modell zu langsam) statt nur „etwas ist schiefgegangen“' },
+      { type: 'fix', text: 'Statistiken: {bots} und {humans} stimmen wieder (der Bot lädt fehlende Mitglieder nach); Bots zählen nicht mehr bei Beitritten/Abgängen' },
+    ],
+  },
+  {
     version: '0.79.0',
     date: '2026-12-17',
     title: 'Wieder ein reiner Discord-Bot',
