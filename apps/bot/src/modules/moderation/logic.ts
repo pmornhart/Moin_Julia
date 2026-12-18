@@ -217,3 +217,22 @@ export function ruleKeyFromName(name: string): NativeRule['key'] | null {
   }
   return null;
 }
+
+/** Zählt Spam-Verstöße pro Mitglied in der letzten Stunde – für die Stufen (0.82.0). */
+export class OffenseTracker {
+  private readonly hits = new Map<string, number[]>();
+
+  constructor(private readonly windowMs = 60 * 60_000) {}
+
+  /** Registriert einen Verstoß und liefert, der wievielte es in der letzten Stunde ist. */
+  add(key: string, now: number): number {
+    const list = (this.hits.get(key) ?? []).filter((ts) => now - ts < this.windowMs);
+    list.push(now);
+    this.hits.set(key, list);
+    return list.length;
+  }
+
+  sweep(now: number): void {
+    for (const [key, list] of this.hits) if (!list.some((ts) => now - ts < this.windowMs)) this.hits.delete(key);
+  }
+}

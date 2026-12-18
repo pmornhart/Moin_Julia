@@ -78,6 +78,24 @@ describe('Automod (Bot-Prüfungen)', () => {
     expect(actions.moderate).toHaveBeenCalledWith(bot, expect.objectContaining({ reason: 'Automod: dieselbe Nachricht 3× hintereinander' }));
   });
 
+  it('Stufen für Spammer: erst Verwarnung, dann Timeout, dann 6× so lang (0.82.0)', async () => {
+    useConfig({ spam: { enabled: true, maxMessages: 30, perSeconds: 5, duplicates: 2, action: 'delete_timeout', timeoutMin: 10 } });
+    const id = '100000000000000498';
+    const calls = () => vi.mocked(actions.moderate).mock.calls.map((c) => c[1] as { type: string; durationMs?: number; reason: string });
+    for (let round = 0; round < 3; round++) for (const t of ['Spam!', 'spam']) await checkMessage(bot, message(t, id) as never);
+    const [first, second, third] = calls();
+    expect(first).toMatchObject({ type: 'WARN', durationMs: undefined });
+    expect(first!.reason).toContain('Stufe 1');
+    expect(second).toMatchObject({ type: 'TIMEOUT', durationMs: 10 * 60_000 });
+    expect(third).toMatchObject({ type: 'TIMEOUT', durationMs: 60 * 60_000 });
+  });
+
+  it('Stufen ausgeschaltet → sofort der eingestellte Timeout', async () => {
+    useConfig({ spam: { enabled: true, maxMessages: 30, duplicates: 2, action: 'delete_timeout', timeoutMin: 10, escalate: false } });
+    for (const t of ['Werbung', 'werbung']) await checkMessage(bot, message(t, '100000000000000497') as never);
+    expect(actions.moderate).toHaveBeenCalledWith(bot, expect.objectContaining({ type: 'TIMEOUT', durationMs: 10 * 60_000 }));
+  });
+
   it('Emoji- und Zeilen-Fluten', async () => {
     useConfig({ flood: { enabled: true, maxEmojis: 5, maxLines: 4 } });
     const emojis = message('😀😀😀😀😀😀 hi');

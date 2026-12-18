@@ -152,3 +152,58 @@ export function verifyRoleChanges(
     remove: take.filter((r) => has.has(r)),
   };
 }
+
+/**
+ * Nachrichten-Flut erkennen (Spam-Sperre, 0.82.0): zählt Nachrichten pro Kanal im Zeitfenster
+ * und wie viele verschiedene Mitglieder daran beteiligt sind. Löst pro Server nur einmal aus,
+ * solange die Sperre läuft.
+ */
+export class FloodDetector {
+  private readonly hits = new Map<string, { ts: number; user: string }[]>();
+  private readonly lockedUntil = new Map<string, number>();
+
+  /** Liefert die Zahlen, sobald die Schwelle erreicht ist (sonst null). */
+  hit(
+    guildId: string,
+    channelId: string,
+    userId: string,
+    now: number,
+    opts: { messages: number; windowMs: number; minUsers: number },
+  ): { count: number; users: number } | null {
+    if (this.isLocked(guildId, now)) return null;
+    const key = `${guildId}:${channelId}`;
+    const list = (this.hits.get(key) ?? []).filter((h) => now - h.ts < opts.windowMs);
+    list.push({ ts: now, user: userId });
+    this.hits.set(key, list);
+    if (list.length < opts.messages) return null;
+    const users = new Set(list.map((h) => h.user)).size;
+    if (users < opts.minUsers) return null;
+    this.hits.delete(key);
+    // Sofort sperren, damit parallele Nachrichten nicht erneut auslösen
+    this.lock(guildId, now + 60_000);
+    return { count: list.length, users };
+  }
+
+  lock(guildId: string, until: number): void {
+    this.lockedUntil.set(guildId, until);
+    for (const key of this.hits.keys()) if (key.startsWith(`${guildId}:`)) this.hits.delete(key);
+  }
+
+  unlock(guildId: string): void {
+    this.lockedUntil.delete(guildId);
+  }
+
+  isLocked(guildId: string, now: number): boolean {
+    const until = this.lockedUntil.get(guildId);
+    if (until === undefined) return false;
+    if (now >= until) {
+      this.lockedUntil.delete(guildId);
+      return false;
+    }
+    return true;
+  }
+
+  sweep(now: number, maxAgeMs: number): void {
+    for (const [key, list] of this.hits) if (!list.some((h) => now - h.ts < maxAgeMs)) this.hits.delete(key);
+  }
+}

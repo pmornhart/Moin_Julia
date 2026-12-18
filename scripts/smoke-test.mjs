@@ -124,6 +124,7 @@ await page.getByRole('button', { name: 'Speichern' }).click();
 await page.getByText(/Gespeichert/).waitFor();
 // Automod verbessert (Issue #5): verschleierte Wörter, eingebaute Liste, doppelte Nachrichten, Fluten, Rückmeldung
 check(await page.locator('input[name="badWords.smart"]').isChecked(), 'Verschleierte Schreibweisen sind ab Werk an');
+check(await page.locator('input[name="spam.escalate"]').isChecked(), 'Spam-Stufen (Verwarnung → Timeout → länger) sind ab Werk an');
 check((await page.getByText('Noch keine Rückmeldung vom Bot').count()) === 1, 'AutoMod-Status: ohne Bot ehrlicher Hinweis');
 await page.locator('input[name="badWords.useDefaultList"]').check();
 await page.fill('input[name="spam.duplicates"]', '4');
@@ -192,6 +193,29 @@ check(await page.locator('input[name="antiNuke.enabled"]').isChecked(), 'Anti-Nu
 await page.getByRole('button', { name: 'Panel jetzt in den Kanal senden' }).click();
 await page.getByText('Panel wird gesendet').waitFor();
 check(true, '„Panel senden“ geht als Auftrag an den Bot');
+// Spam-Sperre (0.82.0): Einstellungen speichern + Notfall-Knopf
+{
+  const box = page.locator('input[name="spamLock.enabled"]');
+  if (!(await box.isChecked())) await box.click();
+  await page.fill('input[name="spamLock.messages"]', '25');
+  await page.fill('input[name="spamLock.minUsers"]', '3');
+  await page.fill('input[name="spamLock.slowmodeSeconds"]', '30');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText(/Gespeichert/).waitFor();
+  await page.reload();
+  check(
+    (await page.locator('input[name="spamLock.enabled"]').isChecked()) &&
+      (await page.inputValue('input[name="spamLock.messages"]')) === '25' &&
+      (await page.inputValue('input[name="spamLock.slowmodeSeconds"]')) === '30' &&
+      (await page.locator('input[name="spamLock.pauseInvites"]').isChecked()),
+    'Spam-Sperre: Schwelle, Langsam-Modus und „Einladungen pausieren“ gespeichert',
+  );
+  const panic = page.getByTestId('spam-lock-panic');
+  check((await panic.getByText('30 s').count()) === 1, 'Notfall-Karte zeigt den eingestellten Langsam-Modus');
+  await panic.getByRole('button', { name: '🔒 Server jetzt sperren' }).click();
+  await page.getByText('Server wird gesperrt').waitFor();
+  check(true, '„Server jetzt sperren“ geht als Auftrag an den Bot');
+}
 // Rechte-Check (Issue #5): Funde verständlich, „Nur lesen“ per Klick
 {
   const findings = page.getByRole('list', { name: 'Funde im Rechte-Check' });

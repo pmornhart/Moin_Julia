@@ -57,6 +57,7 @@ export async function saveModerationSettings(guildId: string, form: FormData): P
         action: formString(form, 'spam.action') ?? 'delete_timeout',
         timeoutMin: num(form, 'spam.timeoutMin') ?? 10,
         duplicates: num(form, 'spam.duplicates') ?? 3,
+        escalate: formBool(form, 'spam.escalate'),
       },
       flood: {
         enabled: formBool(form, 'flood.enabled'),

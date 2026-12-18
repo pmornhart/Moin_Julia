@@ -27,6 +27,15 @@ export async function saveSchutzSettings(guildId: string, form: FormData): Promi
       action: formString(form, 'antiRaid.action') ?? 'pause',
       durationMin: num(form, 'antiRaid.durationMin', 15),
     },
+    spamLock: {
+      enabled: formBool(form, 'spamLock.enabled'),
+      messages: num(form, 'spamLock.messages', 40),
+      seconds: num(form, 'spamLock.seconds', 10),
+      minUsers: num(form, 'spamLock.minUsers', 4),
+      slowmodeSeconds: num(form, 'spamLock.slowmodeSeconds', 15),
+      durationMin: num(form, 'spamLock.durationMin', 10),
+      pauseInvites: formBool(form, 'spamLock.pauseInvites'),
+    },
     antiNuke: {
       enabled: formBool(form, 'antiNuke.enabled'),
       threshold: num(form, 'antiNuke.threshold', 3),
@@ -83,6 +92,25 @@ export async function endRaid(guildId: string): Promise<ActionResult> {
   const sent = await sendModuleAction(guildId, 'schutz', 'end-raid', session.userId);
   revalidatePath(`/g/${guildId}/schutz`);
   return sent ? { ok: true, message: 'Raid-Modus wird beendet.' } : { ok: false, message: 'Der Bot ist gerade nicht erreichbar.' };
+}
+
+/** Notfall-Knopf: Server sperren (Langsam-Modus überall + Einladungen pausieren) – 0.82.0 */
+export async function startLock(guildId: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const sent = await sendModuleAction(guildId, 'schutz', 'lockdown-on', session.userId);
+  revalidatePath(`/g/${guildId}/schutz`);
+  return sent
+    ? { ok: true, message: 'Server wird gesperrt – Langsam-Modus kommt in allen Kanälen. Seite in ein paar Sekunden neu laden.' }
+    : { ok: false, message: 'Der Bot ist gerade nicht erreichbar.' };
+}
+
+export async function endLock(guildId: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const sent = await sendModuleAction(guildId, 'schutz', 'lockdown-off', session.userId);
+  revalidatePath(`/g/${guildId}/schutz`);
+  return sent ? { ok: true, message: 'Sperre wird aufgehoben – der Langsam-Modus wird wie vorher eingestellt.' } : { ok: false, message: 'Der Bot ist gerade nicht erreichbar.' };
 }
 
 /** „Nur lesen“ für einen Kanal an/aus (Rechte-Check, Issue #5) */

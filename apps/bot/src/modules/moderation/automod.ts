@@ -8,11 +8,11 @@ import {
   type Guild,
   type Message,
 } from 'discord.js';
-import { automodStatusKey, countEmojis, countLines, duplicateKey, findFilterWord, INSULT_WORDS, t, type AutomodStatus, type ModerationConfig } from '@moin/shared';
+import { spamEscalation, automodStatusKey, countEmojis, countLines, duplicateKey, findFilterWord, INSULT_WORDS, t, type AutomodStatus, type ModerationConfig } from '@moin/shared';
 import type { BotContext } from '../../core/types.js';
 import { moderate } from './actions.js';
 import { moderationConfig } from './cases.js';
-import { desiredNativeRules, DuplicateTracker, isCapsViolation, ruleKeyFromName, SpamTracker, type NativeRule } from './logic.js';
+import { desiredNativeRules, DuplicateTracker, isCapsViolation, OffenseTracker, ruleKeyFromName, SpamTracker, type NativeRule } from './logic.js';
 
 /**
  * Gleicht die Discord-eigenen AutoMod-Regeln mit den Einstellungen ab:
@@ -122,9 +122,11 @@ export async function onNativeExecution(bot: BotContext, execution: AutoModerati
 
 const spam = new SpamTracker();
 const dupes = new DuplicateTracker();
+const offenses = new OffenseTracker();
 setInterval(() => {
   spam.sweep(Date.now(), 120_000);
   dupes.sweep(Date.now(), 120_000);
+  offenses.sweep(Date.now());
 }, 60_000).unref();
 
 /** Wörter, die der Bot selbst (verschleiert) prüft */
@@ -149,7 +151,7 @@ export async function checkMessage(bot: BotContext, message: Message<true>): Pro
   if (message.member.roles.cache.some((r) => automod.exemptRoleIds.includes(r.id))) return;
 
   const locale = await bot.modules.locale(message.guildId);
-  let violation: { reason: string; action: typeof automod.spam.action; timeoutMin: number } | null = null;
+  let violation: { reason: string; action: typeof automod.spam.action; timeoutMin: number; spam?: boolean } | null = null;
 
   const timeoutMin = automod.spam.timeoutMin;
   if (words.length) {
@@ -165,6 +167,7 @@ export async function checkMessage(bot: BotContext, message: Message<true>): Pro
         reason: t(locale, 'mod.auto.spamReason', { count, seconds: automod.spam.perSeconds }),
         action: automod.spam.action,
         timeoutMin,
+        spam: true,
       };
     }
     const dupKey = duplicateKey(message.content);
@@ -172,7 +175,7 @@ export async function checkMessage(bot: BotContext, message: Message<true>): Pro
       const same = dupes.hit(key, dupKey, Date.now(), 30_000);
       if (same >= automod.spam.duplicates) {
         dupes.reset(key);
-        violation = { reason: t(locale, 'mod.auto.duplicateReason', { count: same }), action: automod.spam.action, timeoutMin };
+        violation = { reason: t(locale, 'mod.auto.duplicateReason', { count: same }), action: automod.spam.action, timeoutMin, spam: true };
       }
     }
   }
@@ -193,14 +196,24 @@ export async function checkMessage(bot: BotContext, message: Message<true>): Pro
     if (notice) setTimeout(() => void notice.delete().catch(() => undefined), 6000);
     return;
   }
+  let type: 'TIMEOUT' | 'WARN' = violation.action === 'delete_timeout' ? 'TIMEOUT' : 'WARN';
+  let durationMs = violation.action === 'delete_timeout' ? violation.timeoutMin * 60_000 : undefined;
+  let reason = violation.reason;
+  // Stufen für Spammer (0.82.0): 1. Mal Verwarnung, 2. Mal Timeout, dann immer länger
+  if (violation.spam && violation.action === 'delete_timeout' && automod.spam.escalate) {
+    const step = spamEscalation(offenses.add(`${message.guildId}:${message.author.id}`, Date.now()), violation.timeoutMin);
+    type = step.type;
+    durationMs = step.type === 'TIMEOUT' ? step.minutes * 60_000 : undefined;
+    reason = `${violation.reason} · ${t(locale, 'mod.auto.spamStep', { step: step.step })}`;
+  }
   await moderate(bot, {
     guild: message.guild,
-    type: violation.action === 'delete_timeout' ? 'TIMEOUT' : 'WARN',
+    type,
     targetUser: message.author,
     targetMember: message.member,
     moderator: null,
-    reason: violation.reason,
-    durationMs: violation.action === 'delete_timeout' ? violation.timeoutMin * 60_000 : undefined,
+    reason,
+    durationMs,
     source: 'automod',
   }).catch((error: unknown) => bot.logger.warn({ err: error, guildId: message.guildId }, 'Automod-Aktion fehlgeschlagen'));
 }

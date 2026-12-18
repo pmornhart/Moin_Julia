@@ -25,6 +25,24 @@ export const schutzConfigSchema = z.object({
     })
     .prefault({}),
 
+  /** Spam-Sperre: Nachrichten-Flut von mehreren Leuten → Langsam-Modus + Einladungen pausieren (0.82.0) */
+  spamLock: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** So viele Nachrichten in einem Kanal … */
+      messages: z.number().int().min(10).max(500).default(40),
+      /** … in so vielen Sekunden … */
+      seconds: z.number().int().min(3).max(120).default(10),
+      /** … von mindestens so vielen verschiedenen Mitgliedern lösen die Sperre aus */
+      minUsers: z.number().int().min(2).max(50).default(4),
+      /** Langsam-Modus in Sekunden während der Sperre */
+      slowmodeSeconds: z.number().int().min(2).max(21600).default(15),
+      durationMin: z.number().int().min(1).max(1440).default(10),
+      /** Während der Sperre auch Einladungen pausieren (keine neuen Beitritte) */
+      pauseInvites: z.boolean().default(true),
+    })
+    .prefault({}),
+
   antiNuke: z
     .object({
       enabled: z.boolean().default(false),
@@ -86,4 +104,23 @@ export function parseSchutzConfig(raw: unknown): SchutzConfig {
 /** Redis-Schlüssel für einen laufenden Raid-Modus (Wert: Ende als ISO-Zeit) */
 export function raidKey(guildId: string): string {
   return `moin:raid:${guildId}`;
+}
+
+/** Redis-Schlüssel für eine laufende Spam-Sperre (Wert: Ende als ISO-Zeit) */
+export function lockKey(guildId: string): string {
+  return `moin:schutz:lock-until:${guildId}`;
+}
+
+/** Langsam-Modus-Werte, die Discord im Menü anbietet (Sekunden) */
+export const SLOWMODE_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600] as const;
+
+/**
+ * Stufen für Spammer (0.82.0): wie oft jemand in der letzten Stunde schon aufgefallen ist
+ * → was passiert. 1. Mal Verwarnung, 2. Mal Timeout, 3. Mal 6× so lang, danach 24× (max. 28 Tage).
+ */
+export function spamEscalation(offenses: number, baseMin: number): { type: 'WARN' | 'TIMEOUT'; minutes: number; step: number } {
+  const step = Math.max(1, Math.floor(offenses));
+  if (step <= 1) return { type: 'WARN', minutes: 0, step: 1 };
+  const factor = step === 2 ? 1 : step === 3 ? 6 : 24;
+  return { type: 'TIMEOUT', minutes: Math.min(40_320, Math.max(1, baseMin) * factor), step: Math.min(step, 4) };
 }

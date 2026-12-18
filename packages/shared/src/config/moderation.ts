@@ -51,6 +51,8 @@ const automodSchema = z.object({
       timeoutMin: z.number().int().min(1).max(1440).default(10),
       /** Dieselbe Nachricht so oft innerhalb von 30 s = Spam (0 = aus) */
       duplicates: z.number().int().min(0).max(20).default(3),
+      /** Stufen bei „löschen + Timeout“: 1. Mal Verwarnung, dann Timeout, dann länger (0.82.0) */
+      escalate: z.boolean().default(true),
     })
     .prefault({}),
   /** Emoji- und Zeilen-Fluten */

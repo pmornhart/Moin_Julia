@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.82.0',
+    date: '2026-12-18',
+    title: 'Spam-Sperre',
+    changes: [
+      { type: 'neu', text: 'Spam-Sperre: Schreiben viele Leute auf einmal massenhaft Nachrichten, schaltet der Bot den Langsam-Modus in allen Kanälen ein und pausiert Einladungen – danach stellt er alles wieder wie vorher ein', link: 'g:schutz' },
+      { type: 'neu', text: 'Notfall-Knopf „Server jetzt sperren“ und „Sperre aufheben“ unter Server-Schutz', link: 'g:schutz' },
+      { type: 'neu', text: 'Stufen für Spammer: 1. Mal Verwarnung, 2. Mal Timeout, 3. Mal 6× so lang, danach 24× so lang (abschaltbar)', link: 'g:moderation' },
+      { type: 'besser', text: 'Raid-Modus und Spam-Sperre arbeiten zusammen: Einladungen gehen erst wieder an, wenn beides vorbei ist' },
+    ],
+  },
+  {
     version: '0.81.0',
     date: '2026-12-18',
     title: 'Chat-Level und Voice-Level',

@@ -160,6 +160,14 @@ export function ModerationForm({
               <NumberField name="spam.timeoutMin" label="Timeout-Dauer" defaultValue={automod.spam.timeoutMin} min={1} max={1440} suffix="Min." />
               <NumberField name="spam.duplicates" label="Dieselbe Nachricht" defaultValue={automod.spam.duplicates} min={0} max={20} suffix="× in 30 s (0 = aus)" />
             </div>
+            <div className="mt-3">
+              <ToggleRow
+                name="spam.escalate"
+                label="Stufen für Wiederholungstäter"
+                description="Gilt bei „Löschen + Timeout“: 1. Mal Verwarnung, 2. Mal Timeout (eingestellte Dauer), 3. Mal 6× so lang, danach 24× so lang – gezählt wird die letzte Stunde."
+                defaultChecked={automod.spam.escalate}
+              />
+            </div>
           </ToggleRow>
           <ToggleRow name="flood.enabled" label="Emoji- und Zeilen-Fluten" description="Nachrichten mit sehr vielen Emojis oder Zeilen (Text-Wände)." defaultChecked={automod.flood.enabled}>
             <div className="flex flex-wrap gap-4">

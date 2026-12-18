@@ -1,4 +1,4 @@
-import { auditPermissions, isReadOnly, parseSchutzConfig, raidKey, type PermFinding } from '@moin/shared';
+import { auditPermissions, isReadOnly, parseSchutzConfig, lockKey, raidKey, type PermFinding } from '@moin/shared';
 import { ModuleHeader } from '@/components/ModuleHeader';
 import { PermissionCheck, type ReadOnlyChannel } from '@/components/PermissionCheck';
 import { SchutzForm } from '@/components/SchutzForm';
@@ -15,6 +15,7 @@ export default async function SchutzPage({ params }: { params: Promise<{ guildId
   const { canEdit } = await requireGuildAccess(guildId);
   const row = await getModuleRow(guildId, 'schutz');
   const raidUntil = await getRaw(raidKey(guildId));
+  const lockUntil = await getRaw(lockKey(guildId));
 
   let channels: ChannelOption[] = [];
   let roles: DiscordRole[] = [];
@@ -56,6 +57,7 @@ export default async function SchutzPage({ params }: { params: Promise<{ guildId
         channels={channels}
         roles={roles.map(({ id, name, color }) => ({ id, name, color }))}
         raidUntil={raidUntil}
+        lockUntil={lockUntil}
       />
     </>
   );

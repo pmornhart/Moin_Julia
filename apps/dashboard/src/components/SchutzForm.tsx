@@ -3,7 +3,7 @@
 import { KeepForm } from './KeepForm';
 import { useActionState } from 'react';
 import type { SchutzConfig } from '@moin/shared';
-import { endRaid, postVerifyPanel, saveSchutzSettings } from '@/app/g/[guildId]/schutz/actions';
+import { endLock, endRaid, postVerifyPanel, saveSchutzSettings, startLock } from '@/app/g/[guildId]/schutz/actions';
 import type { ActionResult } from '@/app/g/[guildId]/actions';
 import type { ChannelOption } from '@/lib/discord';
 import { ActionButton } from './ActionButton';
@@ -26,6 +26,7 @@ export function SchutzForm({
   channels,
   roles,
   raidUntil,
+  lockUntil = null,
 }: {
   guildId: string;
   canEdit: boolean;
@@ -33,9 +34,11 @@ export function SchutzForm({
   channels: ChannelOption[];
   roles: { id: string; name: string; color: number }[];
   raidUntil: string | null;
+  lockUntil?: string | null;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>((_p, form) => saveSchutzSettings(guildId, form), null);
-  const { antiRaid, antiNuke, verification, accountAge } = config;
+  const { antiRaid, spamLock, antiNuke, verification, accountAge } = config;
+  const time = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 
   return (
     <KeepForm action={action} className="grid max-w-4xl gap-6">
@@ -50,6 +53,21 @@ export function SchutzForm({
           <ActionButton label="Raid-Modus jetzt beenden" run={() => endRaid(guildId)} disabled={!canEdit} />
         </div>
       )}
+
+      <div data-testid="spam-lock-panic" className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${lockUntil ? 'border-danger-500/60 bg-danger-500/10' : 'border-white/10 bg-white/5'}`}>
+        <div className="max-w-xl">
+          <p className="font-display text-lg font-semibold">{lockUntil ? '🧱 Spam-Sperre aktiv' : '🔒 Notfall: Server sperren'}</p>
+          <p className="text-sm text-fog-300">
+            {lockUntil
+              ? `Langsam-Modus ist in allen Kanälen an bis ${time(lockUntil)} Uhr. Danach stellt der Bot alles wieder wie vorher ein.`
+              : `Bei einer Spam-Welle mit einem Klick: Langsam-Modus (${spamLock.slowmodeSeconds} s) in allen Kanälen und Einladungen pausieren – für ${spamLock.durationMin} Minuten.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!lockUntil && <ActionButton label="🔒 Server jetzt sperren" run={() => startLock(guildId)} disabled={!canEdit} />}
+          {lockUntil && <ActionButton label="Sperre aufheben" run={() => endLock(guildId)} disabled={!canEdit} />}
+        </div>
+      </div>
 
       <fieldset disabled={!canEdit || pending} className="grid gap-6">
         <SectionCard title="Alarme" description="Wohin meldet der Bot Raids, Nuke-Versuche und verdächtige Accounts?">
@@ -84,6 +102,31 @@ export function SchutzForm({
                   <option value="pause_kick">Pausieren + Neue während des Raids kicken</option>
                 </select>
               </label>
+            </div>
+          </ToggleRow>
+        </SectionCard>
+
+        <SectionCard
+          title="🧱 Spam-Sperre (Nachrichten-Flut)"
+          description="Schreiben plötzlich viele Leute in kurzer Zeit massenhaft Nachrichten (Spam-Raid), schaltet der Bot den Langsam-Modus in allen Kanälen ein und pausiert Einladungen. Einzelne Spammer regelt der Spam-Filter unter Moderation."
+        >
+          <ToggleRow name="spamLock.enabled" label="Spam-Sperre aktiv" defaultChecked={spamLock.enabled}>
+            <div className="grid gap-4">
+              <div className="flex flex-wrap gap-4">
+                <NumberField name="spamLock.messages" label="Ab" defaultValue={spamLock.messages} min={10} max={500} suffix="Nachrichten" />
+                <NumberField name="spamLock.seconds" label="in" defaultValue={spamLock.seconds} min={3} max={120} suffix="Sekunden" />
+                <NumberField name="spamLock.minUsers" label="von mind." defaultValue={spamLock.minUsers} min={2} max={50} suffix="Mitgliedern" />
+              </div>
+              <div className="flex flex-wrap gap-4">
+                <NumberField name="spamLock.slowmodeSeconds" label="Langsam-Modus" defaultValue={spamLock.slowmodeSeconds} min={2} max={21600} suffix="Sekunden" />
+                <NumberField name="spamLock.durationMin" label="Sperre für" defaultValue={spamLock.durationMin} min={1} max={1440} suffix="Minuten" />
+              </div>
+              <ToggleRow
+                name="spamLock.pauseInvites"
+                label="Während der Sperre Einladungen pausieren"
+                description="Niemand Neues kann beitreten, bis die Sperre vorbei ist. Danach sind Einladungen automatisch wieder an."
+                defaultChecked={spamLock.pauseInvites}
+              />
             </div>
           </ToggleRow>
         </SectionCard>
