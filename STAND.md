@@ -36,7 +36,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- Keine offenen Wünsche in der Liste. Philip: Spam-Sperre (0.82.0) und „✨ Erstellen“ (0.83.0) testen (Bot braucht „Kanäle verwalten“ + „Server verwalten“). 0.83.0 ist noch nicht auf main.
+- Keine offenen Wünsche in der Liste. Philip: Spam-Sperre (0.82.0) und „✨ Erstellen“ (0.83.0) testen (Bot braucht „Kanäle verwalten“ + „Server verwalten“).
 - Philip: nach dem Update auf 0.80.1 Julia testen (NVIDIA sollte jetzt antworten); „Jetzt einrichten“ bei Julia → Sprachkanäle testen; Statistik-Bots prüfen.
 - Streamer-Modus eingestellt (0.79.0). Keine offenen Bausteine; neue Wünsche ans **Ende** von `FORTSCHRITT.md`.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.
