@@ -368,7 +368,13 @@ export const COMMAND_CATALOG: CommandCatalogEntry[] = [
     "module": "level",
     "description": "Zeigt die Bestenliste des Servers",
     "permissions": null,
-    "options": []
+    "options": [
+      {
+        "name": "art",
+        "description": "Welche Bestenliste: Gesamt, Chat oder Voice",
+        "required": false
+      }
+    ]
   },
   {
     "name": "rang",

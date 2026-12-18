@@ -5,7 +5,8 @@ import { useState, useTransition } from 'react';
 import type { LevelConfig } from '@moin/shared';
 import { saveLevelRewards } from '@/app/g/[guildId]/level/actions';
 
-type Draft = Pick<LevelConfig, 'rewards' | 'rewardsReplace' | 'boosts'>;
+type Draft = Pick<LevelConfig, 'rewards' | 'textRewards' | 'voiceRewards' | 'rewardsReplace' | 'boosts'>;
+type Reward = Draft['rewards'][number];
 
 /** Belohnungsrollen pro Level + XP-Bonus für Rollen */
 export function LevelRewardsEditor({ guildId, canEdit, initial, roles }: { guildId: string; canEdit: boolean; initial: Draft; roles: { id: string; name: string }[] }) {
@@ -75,6 +76,53 @@ export function LevelRewardsEditor({ guildId, canEdit, initial, roles }: { guild
           </label>
         </div>
       </div>
+
+      {(['text', 'voice'] as const).map((track) => {
+        const key = track === 'text' ? 'textRewards' : 'voiceRewards';
+        const label = track === 'text' ? 'Chat' : 'Voice';
+        const list: Reward[] = d[key];
+        const set = (next: Reward[]) => setD({ ...d, [key]: next });
+        const next = Math.max(0, ...list.map((r) => r.level)) + 5;
+        return (
+          <div key={track} className="card grid gap-4 p-6" data-testid={`rewards-${track}`}>
+            <div>
+              <p className="font-display text-lg font-semibold">
+                {track === 'text' ? '💬' : '🎙️'} {label}-Level-Rollen
+              </p>
+              <p className="text-sm text-fog-500">
+                {track === 'text' ? 'Zählt nur XP aus Nachrichten.' : 'Zählt nur XP aus Sprachkanälen.'} Stapeln/Ersetzen gilt wie oben.
+              </p>
+            </div>
+            {list.length === 0 && <p className="text-sm text-fog-500">Noch keine {label}-Rollen.</p>}
+            {list.map((r, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  {label}-Level
+                  <input
+                    aria-label={`${label}-Level für Rolle ${i + 1}`}
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={r.level}
+                    onChange={(e) => set(list.map((x, j) => (j === i ? { ...x, level: Math.max(1, Math.min(500, Number(e.target.value) || 1)) } : x)))}
+                    className="input w-24"
+                  />
+                </label>
+                <span className="text-fog-500">→</span>
+                {roleSelect(r.roleId, (roleId) => set(list.map((x, j) => (j === i ? { ...x, roleId } : x))), `Rolle für ${label}-Level ${i + 1}`)}
+                <button type="button" aria-label={`${label}-Rolle entfernen`} className="px-2 text-fog-500 hover:text-danger-500" onClick={() => set(list.filter((_, j) => j !== i))}>
+                  ✕
+                </button>
+              </div>
+            ))}
+            {roles.length > 0 && list.length < 50 && (
+              <button type="button" className="btn-ghost justify-self-start" onClick={() => set([...list, { level: next, roleId: firstRole }])}>
+                + {label}-Rolle
+              </button>
+            )}
+          </div>
+        );
+      })}
 
       <div className="card grid gap-4 p-6">
         <div>

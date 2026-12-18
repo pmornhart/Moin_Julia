@@ -32,6 +32,18 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.81.0',
+    date: '2026-12-18',
+    title: 'Chat-Level und Voice-Level',
+    changes: [
+      { type: 'neu', text: 'Neben dem Gesamt-Level gibt es jetzt ein Chat-Level (nur Nachrichten-XP) und ein Voice-Level (nur Sprachkanal-XP)' },
+      { type: 'neu', text: 'Eigene Belohnungsrollen fürs Chat- und Voice-Level; „Level-Rollen automatisch erstellen“ fragt, für welches Level' },
+      { type: 'neu', text: 'Bestenliste im Dashboard, auf der öffentlichen Rangliste und mit /bestenliste art:Chat|Voice; /rang zeigt Chat- und Voice-Level' },
+      { type: 'neu', text: 'Auf Wunsch eigene Aufstiegs-Meldung fürs Chat-/Voice-Level (Platzhalter {art} und {symbol})' },
+      { type: 'besser', text: 'Bisherige XP werden geschätzt aufgeteilt (Sprachminuten × 5 als Voice, der Rest als Chat)' },
+    ],
+  },
+  {
     version: '0.80.1',
     date: '2026-12-18',
     title: 'Julia mit NVIDIA: schnell statt Zeitüberschreitung',

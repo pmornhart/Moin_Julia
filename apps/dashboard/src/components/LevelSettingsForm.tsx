@@ -120,6 +120,19 @@ export function LevelSettingsForm({
               <textarea name="levelUpText" defaultValue={config.levelUpText} maxLength={1000} rows={2} className="input" />
             </label>
           )}
+          <ToggleRow
+            name="trackLevelUp"
+            label="Auch bei Chat- und Voice-Level melden"
+            description="Zusätzliche Meldung, wenn jemand im Chat-Level (nur Nachrichten) oder Voice-Level (nur Sprachkanal) aufsteigt."
+            defaultChecked={config.trackLevelUp}
+          />
+          {mode !== 'off' && (
+            <label className="grid gap-1.5 text-sm">
+              <span className="font-semibold">Text für Chat-/Voice-Level</span>
+              <span className="text-xs text-fog-500">Zusätzlich: {'{art}'} = Chat bzw. Voice, {'{symbol}'} = 💬 bzw. 🎙️</span>
+              <textarea name="trackLevelUpText" defaultValue={config.trackLevelUpText} maxLength={1000} rows={2} className="input" />
+            </label>
+          )}
         </SectionCard>
 
         <SectionCard title="Rangkarte & Bestenliste" description="/rang zeigt diese Karte, /bestenliste die Top 10.">

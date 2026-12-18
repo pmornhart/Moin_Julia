@@ -32,10 +32,10 @@ export default async function LevelRewardsPage({ params }: { params: Promise<{ g
       <p className="mb-4 max-w-2xl text-sm text-fog-300">Tipp: Die Rolle von Moin_Julia muss in den Server-Einstellungen über den Belohnungsrollen stehen, sonst darf der Bot sie nicht vergeben.</p>
       <LevelRolesWizard canEdit={canEdit && !loadError} run={createLevelRoles.bind(null, guildId)} />
       <LevelRewardsEditor
-        key={config.rewards.map((r) => `${r.level}:${r.roleId}`).join(',')}
+        key={[config.rewards, config.textRewards, config.voiceRewards].map((l) => l.map((r) => `${r.level}:${r.roleId}`).join(',')).join('|')}
         guildId={guildId}
         canEdit={canEdit && !loadError}
-        initial={{ rewards: config.rewards, rewardsReplace: config.rewardsReplace, boosts: config.boosts }}
+        initial={{ rewards: config.rewards, textRewards: config.textRewards, voiceRewards: config.voiceRewards, rewardsReplace: config.rewardsReplace, boosts: config.boosts }}
         roles={roles.map(({ id, name }) => ({ id, name }))}
       />
     </>

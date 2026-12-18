@@ -306,6 +306,11 @@ model MemberXp {
   avatar        String?
   xp            Int       @default(0)
   level         Int       @default(0)
+  /// Chat-Level (nur Nachrichten-XP) und Voice-Level (nur Sprach-XP), 0.81.0
+  textXp        Int       @default(0)
+  voiceXp       Int       @default(0)
+  textLevel     Int       @default(0)
+  voiceLevel    Int       @default(0)
   messages      Int       @default(0)
   voiceMinutes  Int       @default(0)
   lastXpAt      DateTime?
@@ -313,6 +318,8 @@ model MemberXp {
 
   @@unique([guildId, userId])
   @@index([guildId, xp])
+  @@index([guildId, textXp])
+  @@index([guildId, voiceXp])
 }
 
 /// Community: Geburtstag pro Mitglied und Server (Jahr optional)

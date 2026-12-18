@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { levelConfigSchema, levelFromXp, levelRewardsInputSchema, levelRolePositions, mergeLevelRewards, parseLevelConfig, parseLevelList, planLevelRoles } from '@moin/shared';
+import { LEVEL_TRACK_LABELS, type LevelTrack, levelConfigSchema, levelFromXp, levelRewardsInputSchema, levelRolePositions, mergeLevelRewards, parseLevelConfig, parseLevelList, planLevelRoles } from '@moin/shared';
 import { DEMO_GUILD_ID } from '@/lib/demo';
 import { botApi, botRest, createGuildRole } from '@/lib/discord';
 import { botTopPosition } from '@/lib/members';
@@ -52,6 +52,8 @@ export async function saveLevelSettings(guildId: string, form: FormData): Promis
     levelUpChannelId:
       form.has('levelUpChannelId') || formString(form, 'levelUpMode') === 'channel' ? (formString(form, 'levelUpChannelId') ?? '') : current.levelUpChannelId,
     levelUpText: form.has('levelUpText') ? (formString(form, 'levelUpText') ?? '') : current.levelUpText,
+    trackLevelUp: formBool(form, 'trackLevelUp'),
+    trackLevelUpText: form.has('trackLevelUpText') ? (formString(form, 'trackLevelUpText') ?? '') : current.trackLevelUpText,
     cardStyle: formString(form, 'cardStyle') ?? current.cardStyle,
     publicLeaderboard: formBool(form, 'publicLeaderboard'),
   });
@@ -74,9 +76,12 @@ export async function saveLevelRewards(guildId: string, json: string): Promise<A
   }
   const parsed = levelRewardsInputSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error);
-  const levels = parsed.data.rewards.map((r) => r.level);
-  if (new Set(levels).size !== levels.length) return { ok: false, message: 'Jedes Level darf nur eine Belohnung haben.' };
-  const config = { ...(await currentConfig(guildId)), ...parsed.data, rewards: [...parsed.data.rewards].sort((a, b) => a.level - b.level) };
+  for (const [list, name] of [[parsed.data.rewards, ''], [parsed.data.textRewards, 'Chat-'], [parsed.data.voiceRewards, 'Voice-']] as const) {
+    const levels = list.map((r) => r.level);
+    if (new Set(levels).size !== levels.length) return { ok: false, message: `Jedes ${name}Level darf nur eine Belohnung haben.` };
+  }
+  const sorted = (l: { level: number; roleId: string }[]) => [...l].sort((a, b) => a.level - b.level);
+  const config = { ...(await currentConfig(guildId)), ...parsed.data, rewards: sorted(parsed.data.rewards), textRewards: sorted(parsed.data.textRewards), voiceRewards: sorted(parsed.data.voiceRewards) };
   const delivered = await saveModuleConfig(guildId, 'level', config, session.userId);
   if (delivered) await sendModuleAction(guildId, 'level', 'sync-roles', session.userId);
   done(guildId);
@@ -111,7 +116,8 @@ export async function resetAllXp(guildId: string, confirm: string): Promise<Acti
  * 🪄 Level-Rollen automatisch erstellen (0.80.0): legt Rollen für die Level an (oder nimmt gleichnamige),
  * sortiert sie (höheres Level weiter oben) und trägt sie als Belohnung ein.
  */
-export async function createLevelRoles(guildId: string, input: { levels: string; template: string; hoist: boolean }): Promise<ActionResult> {
+export async function createLevelRoles(guildId: string, input: { levels: string; template: string; hoist: boolean; track?: LevelTrack }): Promise<ActionResult> {
+  const track: LevelTrack = input.track === 'text' || input.track === 'voice' ? input.track : 'total';
   const { session, canEdit } = await requireGuildAccess(guildId);
   if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
   const levels = parseLevelList(input.levels);
@@ -161,11 +167,12 @@ export async function createLevelRoles(guildId: string, input: { levels: string;
     warnings.push(e instanceof Error ? e.message : 'Nicht alle Rollen konnten angelegt werden.');
   }
   const current = await currentConfig(guildId);
-  const config = { ...current, rewards: mergeLevelRewards(current.rewards, added) };
+  const key = track === 'text' ? 'textRewards' : track === 'voice' ? 'voiceRewards' : 'rewards';
+  const config = { ...current, [key]: mergeLevelRewards(current[key], added) };
   const delivered = await saveModuleConfig(guildId, 'level', config, session.userId);
   if (delivered) await sendModuleAction(guildId, 'level', 'sync-roles', session.userId);
   done(guildId);
   revalidatePath(`/g/${guildId}/level/belohnungen`);
-  const parts = [`${created} Rolle(n) angelegt`, reused ? `${reused} vorhandene übernommen` : '', 'als Belohnung eingetragen'].filter(Boolean).join(', ');
+  const parts = [`${created} Rolle(n) angelegt`, reused ? `${reused} vorhandene übernommen` : '', track === 'total' ? 'als Belohnung eingetragen' : `als ${LEVEL_TRACK_LABELS[track]}-Level-Rollen eingetragen`].filter(Boolean).join(', ');
   return { ok: warnings.length === 0, message: `${parts}.${warnings.length ? ' ' + warnings.join(' ') : ''}` };
 }

@@ -43,3 +43,15 @@ describe('Level-Rollen', () => {
     expect(levelRolePositions([{ id: 'b', position: 2 }, { id: 'a', position: 1 }], lv)).toEqual([]);
   });
 });
+
+describe('Chat- und Voice-Level (0.81.0)', () => {
+  it('Meldung mit {art}/{symbol} und eigene Rollen je Art', async () => {
+    const { fillLevelText, trackRewardRoles, DEFAULT_TRACK_LEVEL_UP_TEXT, parseLevelConfig } = await import('./level.js');
+    expect(fillLevelText(DEFAULT_TRACK_LEVEL_UP_TEXT, { user: '@a', name: 'A', level: 3, server: 'S', track: 'voice' })).toBe('🎙️ GG @a, du bist jetzt **Voice-Level 3**!');
+    expect(fillLevelText('{art}', { user: '', name: '', level: 1, server: '' })).toBe('Gesamt');
+    const c = parseLevelConfig({ rewards: [{ level: 1, roleId: '1'.repeat(18) }], textRewards: [{ level: 2, roleId: '2'.repeat(18) }] });
+    expect(trackRewardRoles(c, 'text', 2).give).toEqual(['2'.repeat(18)]);
+    expect(trackRewardRoles(c, 'voice', 9)).toEqual({ give: [], take: [] });
+    expect(trackRewardRoles(c, 'total', 1).give).toEqual(['1'.repeat(18)]);
+  });
+});

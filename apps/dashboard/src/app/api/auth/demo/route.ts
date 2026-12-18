@@ -256,12 +256,18 @@ export async function GET(request: Request) {
     await db().memberXp.createMany({
       data: names.map((userTag, i) => {
         const xp = Math.round(14_000 / (i + 1.2) + (i % 3) * 37);
+        // Chat-/Voice-Level (0.81.0): unterschiedlich verteilt, damit die Bestenlisten sich unterscheiden
+        const voiceXp = Math.round(xp * (0.15 + (i % 4) * 0.2));
         return {
           guildId: DEMO_GUILD_ID,
           userId: userTag === 'Demo-Owner' ? DEMO_USER_ID : `1000000000000004${String(i + 10).padStart(2, '0')}`,
           userTag,
           xp,
           level: levelFromXp(xp).level,
+          textXp: xp - voiceXp,
+          voiceXp,
+          textLevel: levelFromXp(xp - voiceXp).level,
+          voiceLevel: levelFromXp(voiceXp).level,
           messages: Math.round(xp / 21),
           voiceMinutes: Math.round(xp / 9),
         };

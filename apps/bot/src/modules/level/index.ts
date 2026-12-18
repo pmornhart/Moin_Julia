@@ -14,7 +14,7 @@ import {
 } from 'discord.js';
 import { guardedRound } from '../../core/self-heal.js';
 import { loadSettings } from '@moin/db';
-import { boostPercent, fillLevelText, levelFromXp, parseLevelConfig, rewardRoles, t, type LevelConfig, type Locale, type TranslationKey } from '@moin/shared';
+import { boostPercent, fillLevelText, levelFromXp, parseLevelConfig, trackRewardRoles, trackRewards, t, LEVEL_TRACK_ICONS, LEVEL_TRACK_LABELS, type LevelConfig, type LevelTrack, type Locale, type TranslationKey } from '@moin/shared';
 import type { BotContext, BotModule, CommandContext, SlashCommand } from '../../core/types.js';
 import { fetchImage } from '../willkommen/card.js';
 import { renderRankCard } from './card.js';
@@ -36,9 +36,9 @@ function channelChain(channel: { id: string; parentId: string | null; parent?: {
   return [channel.id, channel.parentId, channel.parent?.parentId].filter((id): id is string => !!id);
 }
 
-async function applyRewards(member: GuildMember, config: LevelConfig, level: number, locale: Locale): Promise<void> {
-  if (!config.rewards.length) return;
-  const { give, take } = rewardRoles(config, level);
+async function applyRewards(member: GuildMember, config: LevelConfig, level: number, locale: Locale, track: LevelTrack = 'total'): Promise<void> {
+  if (!trackRewards(config, track).length) return;
+  const { give, take } = trackRewardRoles(config, track, level);
   const usable = (id: string) => member.guild.roles.cache.get(id)?.editable ?? false;
   const add = safeRoleIds(member.guild, give.filter((id) => usable(id) && !member.roles.cache.has(id)), SELF_SERVICE_FORBIDDEN, undefined, 'Level-Belohnung');
   const remove = take.filter((id) => usable(id) && member.roles.cache.has(id));
@@ -47,9 +47,10 @@ async function applyRewards(member: GuildMember, config: LevelConfig, level: num
   if (remove.length) await member.roles.remove(remove, reason).catch(() => undefined);
 }
 
-async function announce(bot: BotContext, member: GuildMember, config: LevelConfig, level: number, source: Message | null): Promise<void> {
-  if (config.levelUpMode === 'off' || !config.levelUpText.trim()) return;
-  const text = fillLevelText(config.levelUpText, { user: `<@${member.id}>`, name: member.displayName, level, server: member.guild.name });
+async function announce(bot: BotContext, member: GuildMember, config: LevelConfig, level: number, source: Message | null, track: LevelTrack = 'total'): Promise<void> {
+  const template = track === 'total' ? config.levelUpText : config.trackLevelUp ? config.trackLevelUpText : '';
+  if (config.levelUpMode === 'off' || !template.trim()) return;
+  const text = fillLevelText(template, { user: `<@${member.id}>`, name: member.displayName, level, server: member.guild.name, track });
   const payload = { content: text, allowedMentions: { users: [member.id] } };
   if (config.levelUpMode === 'dm') {
     await member.send({ content: text.replaceAll(`<@${member.id}>`, member.displayName) }).catch(() => undefined);
@@ -71,17 +72,22 @@ export async function awardXp(bot: BotContext, member: GuildMember, amount: numb
       userTag: member.user.username,
       avatar: member.user.avatar,
       xp: amount,
+      textXp: kind === 'text' ? amount : 0,
+      voiceXp: kind === 'voice' ? amount : 0,
       messages: kind === 'text' ? 1 : 0,
       voiceMinutes: kind === 'voice' ? 1 : 0,
       lastXpAt: kind === 'text' ? now : null,
     },
     update: {
       xp: { increment: amount },
+      ...(kind === 'text' ? { textXp: { increment: amount } } : { voiceXp: { increment: amount } }),
       userTag: member.user.username,
       avatar: member.user.avatar,
       ...(kind === 'text' ? { messages: { increment: 1 }, lastXpAt: now } : { voiceMinutes: { increment: 1 } }),
     },
   });
+  // Chat- bzw. Voice-Level (0.81.0): eigener Aufstieg mit eigenen Rollen
+  await trackLevelChange(bot, member, row, kind, source);
   const { level } = levelFromXp(row.xp);
   if (level === row.level) return { level, leveledUp: false };
   // Nur wer den Level-Wechsel tatsächlich schreibt, meldet ihn – laufen Text- und Sprach-XP gleichzeitig,
@@ -93,6 +99,25 @@ export async function awardXp(bot: BotContext, member: GuildMember, amount: numb
   await applyRewards(member, config, level, locale);
   if (level > row.level) await announce(bot, member, config, level, source);
   return { level, leveledUp: level > row.level };
+}
+
+async function trackLevelChange(
+  bot: BotContext,
+  member: GuildMember,
+  row: { id: string; textXp?: number; voiceXp?: number; textLevel?: number; voiceLevel?: number },
+  kind: 'text' | 'voice',
+  source: Message | null,
+): Promise<void> {
+  const xp = (kind === 'text' ? row.textXp : row.voiceXp) ?? 0;
+  const before = (kind === 'text' ? row.textLevel : row.voiceLevel) ?? 0;
+  const { level } = levelFromXp(xp);
+  if (level === before) return;
+  const field = kind === 'text' ? 'textLevel' : 'voiceLevel';
+  const changed = await bot.prisma.memberXp.updateMany({ where: { id: row.id, [field]: before }, data: { [field]: level } });
+  if (!changed.count) return;
+  const config = await levelConfig(bot, member.guild.id);
+  await applyRewards(member, config, level, await bot.modules.locale(member.guild.id), kind);
+  if (level > before) await announce(bot, member, config, level, source, kind);
 }
 
 // Abklingzeit im Speicher (spart einen DB-Zugriff pro Nachricht)
@@ -201,7 +226,8 @@ const rankCommand: SlashCommand = {
         xp: t(locale, 'level.rank.xp', { current: progress.current.toLocaleString('de-DE'), needed: progress.needed.toLocaleString('de-DE') }),
       },
     });
-    await interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'rang.png' })] });
+    const tracks = t(locale, 'level.rank.tracks', { text: String(levelFromXp(row.textXp ?? 0).level), voice: String(levelFromXp(row.voiceXp ?? 0).level) });
+    await interaction.editReply({ content: tracks, files: [new AttachmentBuilder(png, { name: 'rang.png' })] });
   },
 };
 
@@ -214,16 +240,32 @@ const leaderboardCommand: SlashCommand = {
       .setDescription(desc.de)
       .setDescriptionLocalizations(desc.loc)
       .setContexts(InteractionContextType.Guild)
+      .addStringOption((o) =>
+        o
+          .setName('art')
+          .setNameLocalizations({ 'en-US': 'type', 'en-GB': 'type' })
+          .setDescription(t('de', 'level.cmd.track'))
+          .setDescriptionLocalizations({ 'en-US': t('en', 'level.cmd.track'), 'en-GB': t('en', 'level.cmd.track') })
+          .addChoices(
+            { name: '⭐ Gesamt', value: 'total' },
+            { name: '💬 Chat', value: 'text' },
+            { name: '🎙️ Voice', value: 'voice' },
+          ),
+      )
       .toJSON();
   })(),
   async execute({ interaction, locale, bot }: CommandContext) {
     if (!interaction.inCachedGuild()) return;
     const config = await levelConfig(bot, interaction.guildId);
-    const top = await bot.prisma.memberXp.findMany({ where: { guildId: interaction.guildId, xp: { gt: 0 } }, orderBy: { xp: 'desc' }, take: 10 });
-    const lines = top.map((r, i) => t(locale, 'level.board.line', { place: String(i + 1), user: `<@${r.userId}>`, level: String(levelFromXp(r.xp).level), xp: r.xp.toLocaleString('de-DE') }));
+    const track = (interaction.options.getString('art') ?? 'total') as LevelTrack;
+    const field = track === 'text' ? 'textXp' : track === 'voice' ? 'voiceXp' : 'xp';
+    const top = await bot.prisma.memberXp.findMany({ where: { guildId: interaction.guildId, [field]: { gt: 0 } }, orderBy: { [field]: 'desc' }, take: 10 });
+    const xpOf = (r: (typeof top)[number]) => (track === 'text' ? r.textXp : track === 'voice' ? r.voiceXp : r.xp) ?? 0;
+    const lines = top.map((r, i) => t(locale, 'level.board.line', { place: String(i + 1), user: `<@${r.userId}>`, level: String(levelFromXp(xpOf(r)).level), xp: xpOf(r).toLocaleString('de-DE') }));
+    const title = t(locale, 'level.board.title', { server: interaction.guild.name });
     const embed = new EmbedBuilder()
       .setColor(0xffc857)
-      .setTitle(t(locale, 'level.board.title', { server: interaction.guild.name }))
+      .setTitle(track === 'total' ? title : `${LEVEL_TRACK_ICONS[track]} ${LEVEL_TRACK_LABELS[track]} · ${title}`)
       .setDescription(lines.join('\n') || t(locale, 'level.board.empty'));
     const url = await leaderboardUrl(bot, interaction.guild, config);
     const components = url
@@ -242,7 +284,10 @@ async function syncRoles(bot: BotContext, guild: Guild): Promise<void> {
     // Gebremst: alle 20 Mitglieder kurz Luft holen (Discord-Limits, andere Module sollen weiterlaufen)
     if (index && index % 20 === 0) await new Promise((resolve) => setTimeout(resolve, 1_000));
     const member = guild.members.cache.get(row.userId) ?? (await guild.members.fetch(row.userId).catch(() => null));
-    if (member) await applyRewards(member, config, levelFromXp(row.xp).level, locale);
+    if (!member) continue;
+    await applyRewards(member, config, levelFromXp(row.xp).level, locale);
+    await applyRewards(member, config, levelFromXp(row.textXp ?? 0).level, locale, 'text');
+    await applyRewards(member, config, levelFromXp(row.voiceXp ?? 0).level, locale, 'voice');
   }
 }
 

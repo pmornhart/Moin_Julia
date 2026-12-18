@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.80.1** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.81.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz, Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.80.1): Unit 574 (shared 247, bot 320, db 7), Klick 281/281.
+- Tests laut letztem Stand (0.81.0): Unit 576 (shared 248, bot 321, db 7), Klick 286/286.
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-18: 0.81.0 Chat-Level und Voice-Level (eigene XP, Rollen, Bestenlisten, Meldung) – Wunsch Philip
 - 2026-12-18: 0.80.1 NVIDIA: zu langsames Modell (kimi-k3.1-pro, Fehler aus Philips Installation) → automatisch schnelles Ausweich-Modell; neuer Standard z-ai/glm-5.3-flash
 - 2026-12-18: 0.80.0 Level-Rollen per Knopf, Julia/Bot in jedem Sprachkanal (inkl. Sprach-Chat, Automatik), Julia nennt Fehlergründe (Fehler aus Philips Installation), Statistik-Bots korrigiert
 - 2026-12-17: 0.79.0 Streamer-Modus entfernt – wieder reiner Discord-Bot (Wunsch Philip)
@@ -33,7 +34,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- Nächste Module (Wünsche 18.12.): getrennte Chat- und Voice-Level, Spam-Sperre (genaue Bedeutung bei Philip klären – Spam-Filter gibt es schon unter Moderation).
+- Nächstes Modul (Wunsch 18.12.): Spam-Sperre (genaue Bedeutung bei Philip klären – Spam-Filter gibt es schon unter Moderation).
 - Philip: nach dem Update auf 0.80.1 Julia testen (NVIDIA sollte jetzt antworten); „Jetzt einrichten“ bei Julia → Sprachkanäle testen; Statistik-Bots prüfen.
 - Streamer-Modus eingestellt (0.79.0). Keine offenen Bausteine; neue Wünsche ans **Ende** von `FORTSCHRITT.md`.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.

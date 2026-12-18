@@ -530,7 +530,26 @@ await page.getByRole('button', { name: 'Setzen' }).click();
 await page.locator('ol > li', { hasText: 'Level 1' }).first().waitFor();
 check(true, 'XP eines Mitglieds setzen (100 XP = Level 1)');
 
+// 0.81.0: Bestenliste Gesamt / Chat / Voice
+await page.goto(`${overview}/level`);
+await page.getByRole('link', { name: '🎙️ Voice' }).click();
+await page.waitForURL(/art=voice/);
+check((await page.locator('ol[aria-label="Bestenliste"] > li').first().innerText()).includes('Voice-Level'), 'Bestenliste: Voice-Level eigene Liste');
+await page.getByRole('link', { name: '💬 Chat' }).click();
+await page.waitForURL(/art=text/);
+check((await page.locator('ol[aria-label="Bestenliste"] > li').first().innerText()).includes('Chat-Level'), 'Bestenliste: Chat-Level eigene Liste');
+
 await page.goto(`${overview}/level/belohnungen`);
+// 0.81.0: eigene Rollen fürs Chat-Level speichern
+await page.getByRole('button', { name: '+ Chat-Rolle' }).click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
+await page.reload();
+check((await page.getByLabel(/^Chat-Level für Rolle/).count()) === 1, 'Chat-Level-Rolle gespeichert');
+await page.getByRole('button', { name: 'Chat-Rolle entfernen' }).click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
+await page.reload();
 const rewardsBefore = await page.getByLabel(/^Level für Belohnung/).count();
 await page.getByRole('button', { name: '+ Belohnung' }).click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -553,6 +572,18 @@ await page.reload();
 check((await page.getByLabel(/^Level für Belohnung/).count()) === rewardsBase + 2, 'Level-Rollen erstellt und als Belohnung eingetragen');
 await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
+await page.reload();
+await page.getByRole('button', { name: 'Rollen erstellen …' }).click();
+await page.getByText('🎙️ Voice', { exact: true }).click();
+check((await page.getByLabel('Name der Level-Rollen').inputValue()) === 'Voice-Level {level}', 'Level-Rollen: Voice wählt passenden Namen');
+await page.getByLabel('Level für die Rollen').fill('3');
+await page.getByRole('button', { name: '1 Rolle(n) erstellen' }).click();
+await page.getByText(/als Voice-Level-Rollen eingetragen/).waitFor();
+await page.reload();
+check((await page.getByLabel(/^Voice-Level für Rolle/).count()) === 1, 'Voice-Level-Rolle per Knopf erstellt');
+await page.getByRole('button', { name: 'Voice-Rolle entfernen' }).click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
 

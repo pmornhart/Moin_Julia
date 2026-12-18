@@ -1,4 +1,4 @@
-import { levelFromXp } from '@moin/shared';
+import { LEVEL_TRACK_LABELS, levelFromXp, type LevelTrack } from '@moin/shared';
 import { userAvatarUrl } from '@/lib/discord';
 
 export interface LeaderboardRow {
@@ -8,17 +8,26 @@ export interface LeaderboardRow {
   xp: number;
   messages: number;
   voiceMinutes: number;
+  textXp?: number;
+  voiceXp?: number;
+}
+
+/** XP einer Level-Art */
+export function trackXp(r: LeaderboardRow, track: LevelTrack): number {
+  return track === 'text' ? (r.textXp ?? 0) : track === 'voice' ? (r.voiceXp ?? 0) : r.xp;
 }
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 /** Bestenliste – im Dashboard (mit Bearbeiten) und auf der öffentlichen Seite */
-export function Leaderboard({ rows, startPlace = 1, places, extra }: { rows: LeaderboardRow[]; startPlace?: number; places?: number[]; extra?: (row: LeaderboardRow) => React.ReactNode }) {
+export function Leaderboard({ rows, startPlace = 1, places, extra, track = 'total' }: { rows: LeaderboardRow[]; startPlace?: number; places?: number[]; extra?: (row: LeaderboardRow) => React.ReactNode; track?: LevelTrack }) {
+  const prefix = track === 'total' ? '' : `${LEVEL_TRACK_LABELS[track]}-`;
   return (
     <ol className="grid gap-2" aria-label="Bestenliste">
       {rows.map((r, i) => {
         const place = places?.[i] ?? startPlace + i;
-        const p = levelFromXp(r.xp);
+        const xp = trackXp(r, track);
+        const p = levelFromXp(xp);
         const pct = p.needed ? Math.round((p.current / p.needed) * 100) : 0;
         return (
           <li key={r.userId} className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
@@ -35,8 +44,10 @@ export function Leaderboard({ rows, startPlace = 1, places, extra }: { rows: Lea
               💬 {r.messages.toLocaleString('de-DE')} · 🎙️ {Math.round(r.voiceMinutes / 60).toLocaleString('de-DE')} h
             </span>
             <span className="text-right tabular-nums">
-              <span className="block font-display text-base font-bold text-coral-400">Level {p.level}</span>
-              <span className="block text-xs text-fog-500">{r.xp.toLocaleString('de-DE')} XP</span>
+              <span className="block font-display text-base font-bold text-coral-400">
+                {prefix}Level {p.level}
+              </span>
+              <span className="block text-xs text-fog-500">{xp.toLocaleString('de-DE')} XP</span>
             </span>
             {extra?.(r)}
           </li>

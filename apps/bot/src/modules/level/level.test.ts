@@ -47,7 +47,7 @@ describe('XP-Regeln', () => {
 });
 
 function world(config: Record<string, unknown>, startXp = 0) {
-  const row = { id: 'x1', guildId: GUILD, userId: USER, xp: startXp, level: 0, messages: 0, voiceMinutes: 0 };
+  const row = { id: 'x1', guildId: GUILD, userId: USER, xp: startXp, level: 0, textXp: 0, voiceXp: 0, textLevel: 0, voiceLevel: 0, messages: 0, voiceMinutes: 0 };
   const memberRoles = new Map<string, { id: string }>();
   const levelChannel = { isSendable: () => true, send: vi.fn(async () => ({})) };
   const roles = new Map([R5, R10].map((id) => [id, { id, editable: true }]));
@@ -68,12 +68,17 @@ function world(config: Record<string, unknown>, startXp = 0) {
   const bot = {
     prisma: {
       memberXp: {
-        upsert: vi.fn(async ({ update }: { update: { xp: { increment: number } } }) => {
+        upsert: vi.fn(async ({ update }: { update: { xp: { increment: number }; textXp?: { increment: number }; voiceXp?: { increment: number } } }) => {
           row.xp += update.xp.increment;
+          row.textXp += update.textXp?.increment ?? 0;
+          row.voiceXp += update.voiceXp?.increment ?? 0;
           return { ...row };
         }),
         update: vi.fn(async ({ data }: { data: { level: number } }) => Object.assign(row, data)),
-        updateMany: vi.fn(async ({ where, data }: { where: { level: number }; data: { level: number } }) => (row.level === where.level ? (Object.assign(row, data), { count: 1 }) : { count: 0 })),
+        updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, number> }) => {
+          const ok = Object.entries(where).every(([k, v]) => k === 'id' || (row as Record<string, unknown>)[k] === v);
+          return ok ? (Object.assign(row, data), { count: 1 }) : { count: 0 };
+        }),
       },
     },
     logger: { warn: vi.fn() },
@@ -105,6 +110,20 @@ describe('Aufstieg im Bot', () => {
     const w = world({ levelUpMode: 'dm' });
     await awardXp(w.bot, w.member as never, 150, 'voice');
     expect(w.member.send).toHaveBeenCalledWith({ content: '🎉 GG Anna, du bist jetzt **Level 1**!' });
+  });
+
+  it('Chat- und Voice-Level: eigene Rollen, eigene Meldung (0.81.0)', async () => {
+    const w = world({ levelUpMode: 'channel', levelUpChannelId: LEVEL_CH, textRewards: [{ level: 1, roleId: R5 }], voiceRewards: [{ level: 1, roleId: R10 }], trackLevelUp: true });
+    await awardXp(w.bot, w.member as never, 100, 'text');
+    expect(w.memberRoles.has(R5)).toBe(true);
+    expect(w.memberRoles.has(R10)).toBe(false);
+    expect(w.levelChannel.send).toHaveBeenCalledWith(expect.objectContaining({ content: `💬 GG <@${USER}>, du bist jetzt **Chat-Level 1**!` }));
+    await awardXp(w.bot, w.member as never, 100, 'voice');
+    expect(w.memberRoles.has(R10)).toBe(true);
+    expect(w.row.textXp).toBe(100);
+    expect(w.row.voiceXp).toBe(100);
+    expect(w.row.textLevel).toBe(1);
+    expect(w.row.voiceLevel).toBe(1);
   });
 
   it('Voice-Runde: nur wer Gesellschaft hat bekommt XP', async () => {
