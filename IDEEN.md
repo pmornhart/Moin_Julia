@@ -49,4 +49,5 @@ Ideen, die unterwegs auftauchen – nicht sofort bauen, sondern hier sammeln.
 - **Wackeliger Klick-Test (14.10.):** „Geschützte Rollen gespeichert, Vorschlag verschwindet“ war einmal rot, beim zweiten Lauf grün – Zeitproblem im Test oder in der Seite prüfen.
 - **„Für Dummies“ ausbauen (14.10.):** weitere Bot-Texte vereinfachen; evtl. auch Dashboard-Hilfetexte.
 - **Bewerbungsfragen per KI (14.10.):** zusätzlich zur Regel-Erkennung optional Julia/KI fragen (für frei formulierte Texte ohne „?“).
-- (19.12.) Wackeliger Klick-Test „Belohnungsrolle gespeichert“ (Level → Belohnungen): lief einmal in eine Zeitüberschreitung beim Speichern, beim zweiten Lauf grün – vermutlich Reste aus dem vorigen Lauf. Test robuster machen (vorher aufräumen).
+- ~~(19.12.) Wackeliger Klick-Test „Belohnungsrolle gespeichert“~~ – behoben in 0.83.2 (Editor wurde nach dem Speichern neu aufgebaut, „Gespeichert“ verschwand).
+- (19.12.) Klick-Test „Geburtstage: heutiger Geburtstag steht oben“ einmal rot kurz nach Mitternacht, danach grün – vermutlich Zeitzone UTC/Berlin beim Datumswechsel prüfen.

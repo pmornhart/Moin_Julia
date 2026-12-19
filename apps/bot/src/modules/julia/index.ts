@@ -79,6 +79,8 @@ import { claudeComplete, compatComplete, JuliaError, ollamaComplete, type ChatMe
 
 /** Modelle, die gerade zu lange gebraucht haben (Anbieter:Modell → bis wann überspringen) */
 const slowModels = new Map<string, number>();
+/** Zuletzt funktionierendes Modell je Anbieter und Server – wird zuerst versucht (0.83.2) */
+const lastGoodModel = new Map<string, string>();
 
 function juliaConfig(bot: BotContext, guildId: string): Promise<JuliaConfig> {
   return bot.modules.config(guildId, 'julia', parseJuliaConfig);
@@ -169,17 +171,23 @@ async function complete(
     const aiModel = ollamaModeModel || config.aiModel || COMPAT_PROVIDERS[provider].defaultModel;
     if (!aiModel) return 'not-connected';
     // Zu langsames/unbekanntes Modell → schnelle Ausweich-Modelle (0.80.1); „zu langsam“ merkt sich Julia 30 Minuten
-    const chain = compatModelChain(provider, aiModel, (m) => (slowModels.get(`${provider}:${m}`) ?? 0) > Date.now());
+    const goodKey = `${provider}:${guildId}`;
+    const chain = compatModelChain(provider, aiModel, (m) => (slowModels.get(`${provider}:${m}`) ?? 0) > Date.now(), 6, lastGoodModel.get(goodKey));
     let lastError: unknown;
     for (const [i, model] of chain.entries()) {
       try {
-        const result = await compatComplete({ baseUrl, apiKey: apiKey ?? '', model, label: COMPAT_PROVIDERS[provider].label, system, messages, timeoutMs: chain.length > 1 ? (i === 0 ? 45_000 : 35_000) : 90_000 });
-        if (i > 0) bot.logger.warn({ guildId, model, wanted: aiModel }, 'Julia: gewähltes Modell zu langsam – Ausweich-Modell genutzt');
+        const result = await compatComplete({ baseUrl, apiKey: apiKey ?? '', model, label: COMPAT_PROVIDERS[provider].label, system, messages, timeoutMs: chain.length > 1 ? (i === 0 ? 30_000 : 20_000) : 90_000 });
+        lastGoodModel.set(goodKey, model);
+        if (model !== aiModel) bot.logger.warn({ guildId, model, wanted: aiModel }, 'Julia: gewähltes Modell ging nicht – Ausweich-Modell genutzt');
         return { result, cost: 0 };
       } catch (error) {
         lastError = error;
-        if (!(error instanceof JuliaError) || (error.kind !== 'timeout' && error.kind !== 'model')) throw error;
-        if (error.kind === 'timeout') slowModels.set(`${provider}:${model}`, Date.now() + 30 * 60_000);
+        // Nächstes Modell bei: zu langsam, unbekannt/leer, Limit (429) oder Server-Fehler – nicht bei falschem Schlüssel (0.83.2)
+        if (!(error instanceof JuliaError) || !['timeout', 'model', 'rate', 'other'].includes(error.kind)) throw error;
+        bot.logger.warn({ guildId, model, err: error.message }, 'Julia: Modell fehlgeschlagen – nächstes versuchen');
+        // Kaputte/zu langsame Modelle eine Weile überspringen
+        slowModels.set(`${provider}:${model}`, Date.now() + (error.kind === 'timeout' ? 30 : 10) * 60_000);
+        if (lastGoodModel.get(goodKey) === model) lastGoodModel.delete(goodKey);
       }
     }
     throw lastError;

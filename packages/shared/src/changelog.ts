@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.83.2',
+    date: '2026-12-19',
+    title: 'NVIDIA: Julia wechselt die Modelle, bis eins antwortet',
+    changes: [
+      { type: 'fix', text: 'NVIDIA: Julia probiert der Reihe nach alle Chat-Modelle (bis zu 6 pro Nachricht), bis eins antwortet – auch bei Limit (429), leerer Antwort oder Server-Fehler' },
+      { type: 'fix', text: 'NVIDIA: Denk-Modelle antworten direkt statt minutenlang nachzudenken (sonst kam oft gar nichts oder zu spät)' },
+      { type: 'besser', text: 'Das zuletzt funktionierende Modell kommt beim nächsten Mal direkt dran, kaputte werden eine Weile übersprungen' },
+      { type: 'besser', text: 'Die Vorschau im Dashboard nutzt dieselbe Reihenfolge und sagt, welches Modell geantwortet hat', link: 'g:julia' },
+    ],
+  },
+  {
     version: '0.83.1',
     date: '2026-12-19',
     title: 'Level-up-Kanal leichter finden',

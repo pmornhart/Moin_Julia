@@ -8,6 +8,8 @@ import {
   buildSystemPrompt,
   compatBaseUrl,
   compatChat,
+  compatModelChain,
+  shouldTryNextModel,
   compatModels,
   CompatError,
   COMPAT_PROVIDERS,
@@ -94,17 +96,27 @@ export async function testJulia(
     const apiKey = own?.[`${p}ApiKey`] ?? '';
     const baseUrl = compatBaseUrl(p, config.customBaseUrl);
     if ((!apiKey && p !== 'custom') || !baseUrl) return { ok: false, text: `${info.label} ist für diesen Server noch nicht eingerichtet (Reiter „Verbindung“ → Eigene Schlüssel).`, costMicro: 0 };
-    try {
-      const reply = await compatChat(
-        { baseUrl, apiKey, model: config.aiModel || info.defaultModel, label: info.label },
-        [{ role: 'system', content: system }, ...messages],
-        fetch as unknown as FetchLike,
-        () => AbortSignal.timeout(90_000),
-      );
-      return { ok: true, text: extractMemory(reply.text).text, costMicro: 0, usage: { input: reply.usage.input, output: reply.usage.output, cacheRead: 0, cacheWrite: 0 } };
-    } catch (error) {
-      return { ok: false, text: error instanceof CompatError ? error.message : `${info.label} ist nicht erreichbar.`, costMicro: 0 };
+    // Wie im Bot (0.83.2): gewähltes Modell, danach die schnellen Ausweich-Modelle
+    const wanted = config.aiModel || info.defaultModel;
+    const chain = compatModelChain(p, wanted);
+    const failures: string[] = [];
+    for (const [i, model] of chain.entries()) {
+      try {
+        const reply = await compatChat(
+          { baseUrl, apiKey, model, label: info.label },
+          [{ role: 'system', content: system }, ...messages],
+          fetch as unknown as FetchLike,
+          () => AbortSignal.timeout(chain.length > 1 ? (i === 0 ? 30_000 : 20_000) : 90_000),
+        );
+        const note = model !== wanted ? `\n\n_(„${wanted}“ ging nicht – geantwortet hat „${model}“.)_` : '';
+        return { ok: true, text: extractMemory(reply.text).text + note, costMicro: 0, usage: { input: reply.usage.input, output: reply.usage.output, cacheRead: 0, cacheWrite: 0 } };
+      } catch (error) {
+        if (!(error instanceof CompatError)) return { ok: false, text: `${info.label} ist nicht erreichbar.`, costMicro: 0 };
+        failures.push(error.message);
+        if (!shouldTryNextModel(error.kind)) break;
+      }
     }
+    return { ok: false, text: failures.length > 1 ? `Kein Modell hat geantwortet:\n• ${failures.join('\n• ')}` : (failures[0] ?? `${info.label} ist nicht erreichbar.`), costMicro: 0 };
   }
   const anthropicKey = own?.anthropicApiKey ?? s.anthropicApiKey;
   if (!anthropicKey) return { ok: false, text: 'Claude ist noch nicht verbunden (Reiter „Verbindung“).', costMicro: 0 };

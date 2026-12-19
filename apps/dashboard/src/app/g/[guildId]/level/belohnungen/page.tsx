@@ -12,8 +12,9 @@ import { levelTabs } from '@/lib/tabs';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Level & XP – Belohnungen' };
 
-export default async function LevelRewardsPage({ params }: { params: Promise<{ guildId: string }> }) {
+export default async function LevelRewardsPage({ params, searchParams }: { params: Promise<{ guildId: string }>; searchParams: Promise<{ neu?: string }> }) {
   const { guildId } = await params;
+  const { neu } = await searchParams;
   const { canEdit } = await requireGuildAccess(guildId);
   const row = await getModuleRow(guildId, 'level');
   const config = parseLevelConfig(row.config);
@@ -32,7 +33,9 @@ export default async function LevelRewardsPage({ params }: { params: Promise<{ g
       <p className="mb-4 max-w-2xl text-sm text-fog-300">Tipp: Die Rolle von Moin_Julia muss in den Server-Einstellungen über den Belohnungsrollen stehen, sonst darf der Bot sie nicht vergeben.</p>
       <LevelRolesWizard canEdit={canEdit && !loadError} run={createLevelRoles.bind(null, guildId)} />
       <LevelRewardsEditor
-        key={[config.rewards, config.textRewards, config.voiceRewards].map((l) => l.map((r) => `${r.level}:${r.roleId}`).join(',')).join('|')}
+        // Neu aufbauen nur nach „Level-Rollen automatisch erstellen“ (?neu=…) – nicht nach normalem Speichern,
+        // sonst verschwindet die Meldung „Gespeichert“ (0.83.2)
+        key={`rewards-${neu ?? '0'}`}
         guildId={guildId}
         canEdit={canEdit && !loadError}
         initial={{ rewards: config.rewards, textRewards: config.textRewards, voiceRewards: config.voiceRewards, rewardsReplace: config.rewardsReplace, boosts: config.boosts }}

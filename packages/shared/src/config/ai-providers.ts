@@ -25,14 +25,34 @@ export type CompatProvider = keyof typeof COMPAT_PROVIDERS;
  * unbekannt, nimmt Julia der Reihe nach diese Modelle.
  */
 export const COMPAT_FAST_FALLBACKS: Partial<Record<CompatProvider, readonly string[]>> = {
-  nvidia: ['z-ai/glm-5.3-flash', 'google/gemma-3-12b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'minimaxai/minimax-m3.1-flash'],
+  // Alle Chat-Modelle aus NVIDIAs Liste (Stand 19.12.2026) – Bild-, Such- und Übersetzungs-Modelle können nicht chatten
+  nvidia: [
+    'z-ai/glm-5.3-flash',
+    'qwen/qwen4-35b-a3b',
+    'google/gemma-3-12b-it',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'minimaxai/minimax-m3.1-flash',
+    'thinkingmachines/inkling-2-small',
+    'stepfun-ai/step-5-preview',
+    'nvidia/nemotron-3.5-bolt-e4b',
+    'google/gemma-3-4b-it',
+    'thinkingmachines/inkling-2-mini',
+  ],
 };
 
 /** Welche Modelle nacheinander versucht werden: gewähltes zuerst – außer es war gerade zu langsam */
-export function compatModelChain(provider: CompatProvider, model: string, recentlySlow: (model: string) => boolean = () => false, max = 3): string[] {
-  const fallbacks = (COMPAT_FAST_FALLBACKS[provider] ?? []).filter((m) => m !== model && !recentlySlow(m));
-  const chain = recentlySlow(model) && fallbacks.length ? fallbacks : [model, ...fallbacks];
-  return chain.slice(0, max);
+export function compatModelChain(
+  provider: CompatProvider,
+  model: string,
+  recentlySlow: (model: string) => boolean = () => false,
+  max = 6,
+  /** Zuletzt erfolgreiches Modell – kommt direkt nach dem gewählten dran (0.83.2) */
+  lastGood?: string | null,
+): string[] {
+  const all = [...new Set([model, lastGood, ...(COMPAT_FAST_FALLBACKS[provider] ?? [])].filter((m): m is string => !!m))];
+  const usable = all.filter((m) => !recentlySlow(m));
+  // Gehen gerade alle nicht, trotzdem alle versuchen (vielleicht ist es wieder frei)
+  return (usable.length ? usable : all).slice(0, max);
 }
 export const COMPAT_PROVIDER_IDS = Object.keys(COMPAT_PROVIDERS) as CompatProvider[];
 
@@ -52,7 +72,7 @@ export function compatBaseUrl(provider: CompatProvider, customUrl = ''): string 
 
 export class CompatError extends Error {
   constructor(
-    public readonly kind: 'auth' | 'rate' | 'model' | 'unreachable' | 'timeout' | 'other',
+    public readonly kind: 'auth' | 'rate' | 'model' | 'unreachable' | 'timeout' | 'empty' | 'other',
     message: string,
   ) {
     super(message);
@@ -86,6 +106,15 @@ function fail(status: number, detail: string, label: string, model: string): nev
   throw new CompatError('other', `${label} antwortet mit HTTP ${status}${msg ? `: ${msg}` : ''}.`);
 }
 
+export function isNvidiaUrl(baseUrl: string): boolean {
+  return /(^|\/\/)integrate\.api\.nvidia\.com/i.test(baseUrl);
+}
+
+/** Bei welchen Fehlern Julia das nächste Ausweich-Modell probiert (alles außer falschem Schlüssel/Adresse) */
+export function shouldTryNextModel(kind: CompatError['kind']): boolean {
+  return kind === 'timeout' || kind === 'model' || kind === 'empty' || kind === 'rate' || kind === 'other';
+}
+
 /** Eine Chat-Antwort holen (Text + Token-Verbrauch) */
 export async function compatChat(
   target: { baseUrl: string; apiKey: string; model: string; label: string },
@@ -93,16 +122,28 @@ export async function compatChat(
   fetchFn: FetchLike,
   timeout: () => unknown,
 ): Promise<{ text: string; usage: { input: number; output: number } }> {
+  // NVIDIA (0.83.2): Denk-Modelle (glm, kimi, qwen …) sollen direkt antworten statt minutenlang nachzudenken
+  const noThinking = isNvidiaUrl(target.baseUrl);
+  const body = (extra: boolean) =>
+    JSON.stringify({
+      model: target.model,
+      messages,
+      stream: false,
+      ...(extra ? { max_tokens: 1024, chat_template_kwargs: { thinking: false, enable_thinking: false } } : {}),
+    });
   let res: Awaited<ReturnType<FetchLike>>;
   try {
-    res = await fetchFn(`${target.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: headers(target.apiKey),
-      body: JSON.stringify({ model: target.model, messages, stream: false }),
-      signal: timeout(),
-      cache: 'no-store',
-    });
+    const send = (extra: boolean) =>
+      fetchFn(`${target.baseUrl}/chat/completions`, { method: 'POST', headers: headers(target.apiKey), body: body(extra), signal: timeout(), cache: 'no-store' });
+    res = await send(noThinking);
+    // Kennt ein Modell die Zusatz-Angaben nicht (HTTP 400/422), einmal ohne versuchen
+    if (noThinking && (res.status === 400 || res.status === 422)) {
+      const detail = await res.text().catch(() => '');
+      if (/model/i.test(errorText(detail)) && !/template|kwarg|thinking|max_tokens/i.test(detail)) fail(res.status, detail, target.label, target.model);
+      res = await send(false);
+    }
   } catch (error) {
+    if (error instanceof CompatError) throw error;
     // Zeitlimit (große Denk-Modelle brauchen manchmal sehr lange) – nicht als „nicht erreichbar“ melden
     const name = (error as { name?: string } | null)?.name;
     if (name === 'TimeoutError' || name === 'AbortError') throw new CompatError('timeout', `${target.label} hat zu lange gebraucht (Modell „${target.model}“) – ein schnelleres Modell wählen.`);
@@ -117,6 +158,7 @@ export async function compatChat(
   }
   const message = data.choices?.[0]?.message;
   const text = (message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  if (!text) throw new CompatError('empty', `${target.label} hat eine leere Antwort geschickt (Modell „${target.model}“).`);
   return { text, usage: { input: data.usage?.prompt_tokens ?? 0, output: data.usage?.completion_tokens ?? 0 } };
 }
 

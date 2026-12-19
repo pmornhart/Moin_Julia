@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { DEFAULT_LEVEL_ROLE_LEVELS, DEFAULT_LEVEL_ROLE_NAME, LEVEL_TRACKS, LEVEL_TRACK_ICONS, LEVEL_TRACK_LABELS, levelRoleColor, levelRoleName, parseLevelList, type LevelTrack } from '@moin/shared';
 
@@ -10,6 +10,7 @@ import { DEFAULT_LEVEL_ROLE_LEVELS, DEFAULT_LEVEL_ROLE_NAME, LEVEL_TRACKS, LEVEL
  */
 export function LevelRolesWizard({ canEdit, run }: { canEdit: boolean; run: (input: { levels: string; template: string; hoist: boolean; track: LevelTrack }) => Promise<{ ok: boolean; message?: string }> }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [levels, setLevels] = useState(DEFAULT_LEVEL_ROLE_LEVELS.join(', '));
   const [template, setTemplate] = useState(DEFAULT_LEVEL_ROLE_NAME);
@@ -81,7 +82,8 @@ export function LevelRolesWizard({ canEdit, run }: { canEdit: boolean; run: (inp
                 start(async () => {
                   const res = await run({ levels, template, hoist, track });
                   setResult(res);
-                  router.refresh();
+                  // Neue Belohnungen ins Formular holen (Seite baut den Editor dann frisch auf)
+                  router.replace(`${pathname}?neu=${Date.now()}`, { scroll: false });
                 })
               }
             >

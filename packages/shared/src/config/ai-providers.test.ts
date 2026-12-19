@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compatBaseUrl, compatChat, CompatError, compatModelChain, compatModels, COMPAT_PROVIDER_IDS, COMPAT_PROVIDERS, isCompatProvider, providerSecretKey } from './ai-providers.js';
+import { compatBaseUrl, compatChat, CompatError, compatModelChain, shouldTryNextModel, compatModels, COMPAT_PROVIDER_IDS, COMPAT_PROVIDERS, isCompatProvider, providerSecretKey } from './ai-providers.js';
 import { JULIA_PROVIDERS, parseJuliaConfig } from './julia.js';
 import type { FetchLike } from './ollama.js';
 
@@ -69,10 +69,46 @@ describe('Weitere KI-Anbieter (OpenAI-kompatibel)', () => {
   });
 
   it('Ausweich-Modelle: gewähltes zuerst, „gerade zu langsam“ wird übersprungen', () => {
-    expect(compatModelChain('nvidia', 'moonshotai/kimi-k3.1-pro')).toEqual(['moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.3-flash', 'google/gemma-3-12b-it']);
+    expect(compatModelChain('nvidia', 'moonshotai/kimi-k3.1-pro', undefined, 3)).toEqual(['moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.3-flash', 'qwen/qwen4-35b-a3b']);
     expect(compatModelChain('nvidia', 'moonshotai/kimi-k3.1-pro', (m) => m.startsWith('moonshot'))[0]).toBe('z-ai/glm-5.3-flash');
-    expect(compatModelChain('nvidia', 'z-ai/glm-5.3-flash')).toEqual(['z-ai/glm-5.3-flash', 'google/gemma-3-12b-it', 'nvidia/nemotron-3.5-lightning-30b-a3b']);
+    expect(compatModelChain('nvidia', 'z-ai/glm-5.3-flash')).toHaveLength(6);
     expect(compatModelChain('gemini', 'gemini-2.5-flash')).toEqual(['gemini-2.5-flash']);
+  });
+
+  it('0.83.2: zuletzt funktionierendes Modell kommt direkt nach dem gewählten; kaputte werden übersprungen', () => {
+    const chain = compatModelChain('nvidia', 'z-ai/glm-5.3-flash', (m) => m === 'z-ai/glm-5.3-flash', 6, 'google/gemma-3-4b-it');
+    expect(chain[0]).toBe('google/gemma-3-4b-it');
+    expect(chain).not.toContain('z-ai/glm-5.3-flash');
+    // Gehen gerade alle nicht → trotzdem alle versuchen
+    expect(compatModelChain('nvidia', 'z-ai/glm-5.3-flash', () => true)).toHaveLength(6);
+    expect(shouldTryNextModel('rate')).toBe(true);
+    expect(shouldTryNextModel('empty')).toBe(true);
+    expect(shouldTryNextModel('auth')).toBe(false);
+  });
+
+  it('0.83.2: NVIDIA bekommt „nicht nachdenken“ mit; lehnt das Modell das ab, wird ohne wiederholt', async () => {
+    const nv = { baseUrl: 'https://integrate.api.nvidia.com/v1', apiKey: 'k', model: 'z-ai/glm-5.3-flash', label: 'NVIDIA (kostenlos)' };
+    const calls: Call[] = [];
+    await compatChat(nv, [{ role: 'user', content: 'Hi' }], fakeFetch(200, { choices: [{ message: { content: 'Moin!' } }] }, calls), never);
+    expect(JSON.parse(String(calls[0]!.init!.body))).toMatchObject({ max_tokens: 1024, chat_template_kwargs: { thinking: false, enable_thinking: false } });
+
+    const seen: string[] = [];
+    let n = 0;
+    const picky: FetchLike = async (_url, init) => {
+      seen.push(String(init?.body));
+      n++;
+      const ok = n > 1;
+      const text = ok ? JSON.stringify({ choices: [{ message: { content: 'Hallo' } }] }) : JSON.stringify({ error: { message: 'Unexpected field chat_template_kwargs' } });
+      return { ok, status: ok ? 200 : 400, json: async () => JSON.parse(text) as unknown, text: async () => text };
+    };
+    expect((await compatChat(nv, [{ role: 'user', content: 'Hi' }], picky, never)).text).toBe('Hallo');
+    expect(seen[1]).not.toContain('chat_template_kwargs');
+  });
+
+  it('0.83.2: leere Antwort (nur „Nachdenken“) zählt als Fehler, damit das nächste Modell drankommt', async () => {
+    const err = await compatChat(target, [{ role: 'user', content: 'Hi' }], fakeFetch(200, { choices: [{ message: { content: '<think>hmm</think>' } }] }), never).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CompatError);
+    expect((err as CompatError).kind).toBe('empty');
   });
 
   it('Modell-Liste: sortiert, ohne Doppelte, Gemini-Präfix „models/“ entfernt', async () => {

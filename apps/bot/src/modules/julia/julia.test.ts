@@ -480,6 +480,29 @@ describe('Eigene Schlüssel pro Server + weitere Anbieter', () => {
     expect(vi.mocked(providers.compatComplete).mock.calls[2]![0].model).toBe('z-ai/glm-5.3-flash');
   });
 
+  it('NVIDIA: Limit (429) und leere Antwort → Julia wechselt weiter, bis ein Modell antwortet; falscher Schlüssel stoppt sofort (0.83.2)', async () => {
+    vi.mocked(providers.compatComplete).mockReset();
+    vi.mocked(providers.compatComplete)
+      .mockRejectedValueOnce(new providers.JuliaError('rate', 'NVIDIA (kostenlos): Limit erreicht (HTTP 429).'))
+      .mockRejectedValueOnce(new providers.JuliaError('model', 'NVIDIA (kostenlos) hat eine leere Antwort geschickt.'))
+      .mockResolvedValue(reply('Moin, alles gut!'));
+    const w = world({ provider: 'nvidia', aiModel: 'z-ai/glm-5.3-flash', userCooldownSeconds: 0 });
+    (w.bot.prisma as unknown as Record<string, unknown>).guildSecret = secrets({ nvidiaApiKey: 'nvapi-test-123' });
+    const ask = () => askJulia(w.bot, { guild: w.guild as never, member: w.member as never, channel, history, quietWhenLimited: false });
+    expect(await ask()).toEqual({ kind: 'reply', parts: ['Moin, alles gut!'] });
+    const models = vi.mocked(providers.compatComplete).mock.calls.map((c) => c[0].model);
+    expect(models).toHaveLength(3);
+    expect(new Set(models).size).toBe(3);
+    // Beim nächsten Mal gleich das Modell, das zuletzt ging
+    await ask();
+    expect(vi.mocked(providers.compatComplete).mock.calls[3]![0].model).toBe(models[2]);
+
+    vi.mocked(providers.compatComplete).mockReset();
+    vi.mocked(providers.compatComplete).mockRejectedValue(new providers.JuliaError('auth', 'NVIDIA (kostenlos) lehnt den Schlüssel ab (HTTP 401).'));
+    await ask();
+    expect(providers.compatComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('Anbieter gewählt, aber kein eigener Schlüssel → „nicht verbunden“', async () => {
     const w = world({ provider: 'openai', userCooldownSeconds: 0 });
     (w.bot.prisma as unknown as Record<string, unknown>).guildSecret = secrets({});

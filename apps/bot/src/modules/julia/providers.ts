@@ -124,7 +124,7 @@ export async function compatComplete(
     );
     return { text: reply.text, refused: false, usage: { input: reply.usage.input, output: reply.usage.output, cacheRead: 0, cacheWrite: 0 } };
   } catch (error) {
-    if (error instanceof CompatError) throw new JuliaError(error.kind === 'auth' ? 'auth' : error.kind === 'rate' ? 'rate' : error.kind === 'unreachable' ? 'unavailable' : error.kind === 'timeout' ? 'timeout' : error.kind === 'model' ? 'model' : 'other', error.message);
+    if (error instanceof CompatError) throw new JuliaError(error.kind === 'auth' ? 'auth' : error.kind === 'rate' ? 'rate' : error.kind === 'unreachable' ? 'unavailable' : error.kind === 'timeout' ? 'timeout' : error.kind === 'model' || error.kind === 'empty' ? 'model' : 'other', error.message);
     throw error;
   }
 }

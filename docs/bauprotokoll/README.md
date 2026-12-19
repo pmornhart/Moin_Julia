@@ -122,3 +122,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Spam-Sperre 0.82.0 | 18.12.2026 | 🧱 Spam-Sperre bei Nachrichten-Flut (Langsam-Modus überall, Einladungen pausieren), Notfall-Knopf, Stufen für Spammer | [Bild](img/100-spam-sperre.png) | [100-spam-sperre.md](100-spam-sperre.md) |
 | Kanäle per Knopf 0.83.0 | 18.12.2026 | ✨ „Erstellen“ neben den Kanal-Auswahlen: Kanal im Ordner („🤖 Moin Julia“ / „🛡️ Team“) anlegen, eintragen, speichern | [Bild](img/101-kanaele-per-knopf.png) | [101-kanaele-per-knopf.md](101-kanaele-per-knopf.md) |
 | Level-up-Kanal 0.83.1 | 19.12.2026 | „✨ Eigenen Level-up-Kanal erstellen“ immer sichtbar (vorher nur bei „fester Kanal“) | – | – |
+| NVIDIA Modell-Wechsel 0.83.2 | 19.12.2026 | Julia probiert bis zu 6 NVIDIA-Chat-Modelle pro Nachricht, auch bei Limit/leer/Server-Fehler; Denk-Modelle antworten direkt; Belohnungen-„Gespeichert“ behoben | – | – |
