@@ -26,7 +26,7 @@ export function ChannelSelect({
   /** Name für Screenreader, wenn kein sichtbares <label> drumherum steht */
   label?: string;
   /** „✨ Erstellen“-Knopf daneben: legt den Kanal nach dieser Vorlage an (0.83.0) */
-  create?: { guildId: string; preset: AutoChannelKey };
+  create?: { guildId: string; preset: AutoChannelKey; autoStart?: boolean };
 }) {
   const visible = channels.filter((c) => types.includes(c.type));
   const groups = new Map<string, ChannelOption[]>();
@@ -55,7 +55,7 @@ export function ChannelSelect({
   return (
     <span className="flex flex-wrap items-center gap-2">
       {select}
-      <CreateChannelButton guildId={create.guildId} preset={create.preset} selectId={id} label={label ?? emptyLabel} />
+      <CreateChannelButton guildId={create.guildId} preset={create.preset} selectId={id} label={label ?? emptyLabel} autoStart={create.autoStart} />
     </span>
   );
 }

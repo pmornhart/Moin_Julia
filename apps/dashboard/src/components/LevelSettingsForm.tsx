@@ -56,6 +56,7 @@ export function LevelSettingsForm({
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>((_p, form) => saveLevelSettings(guildId, form), null);
   const [mode, setMode] = useState(config.levelUpMode);
+  const [autoCreate, setAutoCreate] = useState(false);
   const [style, setStyle] = useState<CardStyle>(config.cardStyle);
 
   return (
@@ -110,8 +111,20 @@ export function LevelSettingsForm({
             {mode === 'channel' && (
               <label className="grid gap-1.5 text-sm">
                 <span className="font-semibold">Kanal</span>
-                <ChannelSelect id="levelUpChannelId" create={{ guildId, preset: 'levelUp' }} name="levelUpChannelId" channels={channels} defaultValue={config.levelUpChannelId || null} emptyLabel="— Kanal wählen —" className="max-w-xs" />
+                <ChannelSelect id="levelUpChannelId" create={{ guildId, preset: 'levelUp', autoStart: autoCreate }} name="levelUpChannelId" channels={channels} defaultValue={config.levelUpChannelId || null} emptyLabel="— Kanal wählen —" className="max-w-xs" />
               </label>
+            )}
+            {mode !== 'channel' && (
+              <button
+                type="button"
+                className="btn-ghost self-end whitespace-nowrap text-sm"
+                onClick={() => {
+                  setMode('channel');
+                  setAutoCreate(true);
+                }}
+              >
+                ✨ Eigenen Level-up-Kanal erstellen
+              </button>
             )}
           </div>
           {mode !== 'off' && (

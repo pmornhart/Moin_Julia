@@ -32,6 +32,14 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.83.1',
+    date: '2026-12-19',
+    title: 'Level-up-Kanal leichter finden',
+    changes: [
+      { type: 'besser', text: 'Level → Einstellungen: Knopf „✨ Eigenen Level-up-Kanal erstellen“ ist jetzt immer sichtbar – er legt #level-ups an und stellt die Meldung gleich auf diesen Kanal um', link: 'g:level/einstellungen' },
+    ],
+  },
+  {
     version: '0.83.0',
     date: '2026-12-18',
     title: 'Kanäle per Knopf',

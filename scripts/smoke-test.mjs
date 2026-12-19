@@ -650,6 +650,15 @@ await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
 check((await anonPage.goto(`${base}/rangliste/100000000000000001`))?.status() === 404, 'Ausgeschaltete Rangliste ist nicht erreichbar');
 await anonCtx.close();
+// 0.83.1: Knopf „Eigenen Level-up-Kanal erstellen“ ist auch ohne „fester Kanal“ sichtbar
+await page.reload();
+await page.getByRole('button', { name: '✨ Eigenen Level-up-Kanal erstellen' }).click();
+await page.getByText('#level-ups erstellt im Ordner').waitFor();
+check((await page.inputValue('select[name="levelUpMode"]')) === 'channel', '„Eigenen Level-up-Kanal erstellen“ legt #level-ups an und stellt auf „fester Kanal“ um');
+await page.waitForTimeout(600);
+await page.selectOption('select[name="levelUpMode"]', 'current');
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
 
 // ── Modul 9: Community ──────────────────────────────────────────────────────
 await page.goto(`${overview}/community`);
