@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.85.1',
+    date: '2026-12-20',
+    title: 'Level-Kanäle statt Chat-/Voice-Rollen',
+    changes: [
+      { type: 'neu', text: 'Knopf „🔓 Level-Kanäle erstellen“: pro Level ein Text-Chat und ein Sprachkanal im Ordner „🔓 Level-Bereiche“, sichtbar nur für Mitglieder ab diesem Level. Fehlende Rollen „Level N“ werden mit angelegt.', link: 'g:level/belohnungen?kanaele=1' },
+      { type: 'besser', text: 'Level-Rollen per Knopf sind wieder ganz normal „Level 5“, „Level 10“ … – die Knöpfe für Chat- und Voice-Level-Rollen sind weg.', link: 'g:level/belohnungen' },
+    ],
+  },
+  {
     version: '0.85.0',
     date: '2026-12-20',
     title: 'Logging: genauer auswählen',

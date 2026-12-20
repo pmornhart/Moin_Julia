@@ -1,9 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { LEVEL_TRACK_LABELS, type LevelTrack, levelConfigSchema, levelFromXp, levelRewardsInputSchema, levelRolePositions, mergeLevelRewards, parseLevelConfig, parseLevelList, planLevelRoles } from '@moin/shared';
+import { DEFAULT_LEVEL_ROLE_NAME, LEVEL_CATEGORY_NAME, LEVEL_TRACK_LABELS, planLevelChannels, type AutoExistingChannel, type LevelTrack, levelConfigSchema, levelFromXp, levelRewardsInputSchema, levelRolePositions, mergeLevelRewards, parseLevelConfig, parseLevelList, planLevelRoles } from '@moin/shared';
 import { DEMO_GUILD_ID } from '@/lib/demo';
-import { botApi, botRest, createGuildRole } from '@/lib/discord';
+import { botApi, botRest, botUserId, createGuildRole } from '@/lib/discord';
+import { cacheSet } from '@/lib/redis';
 import { botTopPosition } from '@/lib/members';
 import { cacheDel } from '@/lib/redis';
 import { requireGuildAccess } from '@/lib/access';
@@ -175,4 +176,56 @@ export async function createLevelRoles(guildId: string, input: { levels: string;
   revalidatePath(`/g/${guildId}/level/belohnungen`);
   const parts = [`${created} Rolle(n) angelegt`, reused ? `${reused} vorhandene übernommen` : '', track === 'total' ? 'als Belohnung eingetragen' : `als ${LEVEL_TRACK_LABELS[track]}-Level-Rollen eingetragen`].filter(Boolean).join(', ');
   return { ok: warnings.length === 0, message: `${parts}.${warnings.length ? ' ' + warnings.join(' ') : ''}` };
+}
+
+/**
+ * Freischalt-Kanäle je Level (0.85.1, Wunsch Philip): fehlende Rollen „Level N“ anlegen, dann pro Level einen
+ * Text-Chat und/oder Sprachkanal im Ordner „🔓 Level-Bereiche“, sichtbar nur ab diesem Level.
+ */
+export async function createLevelChannels(guildId: string, input: { levels: string; text: boolean; voice: boolean }): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const levels = parseLevelList(input.levels);
+  if (!levels.length) return { ok: false, message: 'Bitte mindestens ein Level eintragen (z. B. 5, 10, 20).' };
+  if (!input.text && !input.voice) return { ok: false, message: 'Bitte Text-Chat und/oder Sprachkanal auswählen.' };
+  // 1) Rollen: vorhandene Belohnungen nutzen, fehlende „Level N“ anlegen
+  const before = await currentConfig(guildId);
+  const missing = levels.filter((l) => !before.rewards.some((r) => r.level === l));
+  const notes: string[] = [];
+  if (missing.length) {
+    const roles = await createLevelRoles(guildId, { levels: missing.join(', '), template: DEFAULT_LEVEL_ROLE_NAME, hoist: false, track: 'total' });
+    if (roles.message) notes.push(roles.message);
+  }
+  const rewards = (await currentConfig(guildId)).rewards;
+  // 2) Kanäle
+  let created = 0;
+  let updated = 0;
+  try {
+    if (guildId === DEMO_GUILD_ID) {
+      const plan = planLevelChannels({ levels, text: input.text, voice: input.voice, guildId, botId: '1', rewards, channels: [] });
+      created = plan.items.length;
+    } else {
+      const [channels, botId] = await Promise.all([botRest<AutoExistingChannel[]>('GET', `/guilds/${guildId}/channels`), botUserId()]);
+      const plan = planLevelChannels({ levels, text: input.text, voice: input.voice, guildId, botId, rewards, channels: channels ?? [] });
+      const reason = `Level-Kanäle per Knopf (${session.username})`.slice(0, 200);
+      const categoryId = 'id' in plan.category ? plan.category.id : (await botRest<{ id: string }>('POST', `/guilds/${guildId}/channels`, plan.category.create, reason))!.id;
+      for (const item of plan.items) {
+        if (item.existingId) {
+          // Vorhandenen Kanal übernehmen: richtige Rechte setzen, in den Ordner holen
+          await botRest('PATCH', `/channels/${item.existingId}`, { permission_overwrites: item.permission_overwrites, parent_id: categoryId }, reason);
+          updated++;
+        } else {
+          await botRest('POST', `/guilds/${guildId}/channels`, { name: item.name, type: item.kind === 'text' ? 0 : 2, parent_id: categoryId, permission_overwrites: item.permission_overwrites, ...(item.kind === 'text' ? { topic: `Nur für Level ${item.level} und höher – freigeschaltet von Moin_Julia` } : {}) }, reason);
+          created++;
+        }
+      }
+      await cacheSet(`moin:dash:channels:${guildId}`, null, 1).catch(() => undefined);
+      if (plan.missingRoles.length) notes.push(`Für Level ${plan.missingRoles.join(', ')} gibt es keine Rolle – dafür keine Kanäle.`);
+    }
+  } catch (e) {
+    return { ok: false, message: `${e instanceof Error ? e.message : 'Kanäle konnten nicht angelegt werden.'}${created ? ` (${created} schon angelegt)` : ''}` };
+  }
+  revalidatePath(`/g/${guildId}/level/belohnungen`);
+  const parts = [`${created} Level-Kanal/Kanäle im Ordner „${LEVEL_CATEGORY_NAME}“ angelegt`, updated ? `${updated} vorhandene angepasst` : ''].filter(Boolean).join(', ');
+  return { ok: true, message: `${parts}. Sichtbar nur ab dem jeweiligen Level.${notes.length ? ` Rollen: ${notes.join(' ')}` : ''}` };
 }

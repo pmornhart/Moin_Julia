@@ -11,11 +11,11 @@ import { DEFAULT_LEVEL_ROLE_LEVELS, DEFAULT_LEVEL_ROLE_NAME, LEVEL_TRACKS, LEVEL
 export function LevelRolesWizard({ canEdit, run, initialTrack }: { canEdit: boolean; initialTrack?: LevelTrack; run: (input: { levels: string; template: string; hoist: boolean; track: LevelTrack }) => Promise<{ ok: boolean; message?: string }> }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [open, setOpen] = useState(!!initialTrack);
+  const [open, setOpen] = useState(initialTrack === 'total');
   const [levels, setLevels] = useState(DEFAULT_LEVEL_ROLE_LEVELS.join(', '));
-  const [template, setTemplate] = useState(initialTrack && initialTrack !== 'total' ? `${LEVEL_TRACK_LABELS[initialTrack]}-Level {level}` : DEFAULT_LEVEL_ROLE_NAME);
+  const [template, setTemplate] = useState(DEFAULT_LEVEL_ROLE_NAME);
   const [hoist, setHoist] = useState(false);
-  const [track, setTrack] = useState<LevelTrack>(initialTrack ?? 'total');
+  const [track, setTrack] = useState<LevelTrack>('total');
   const defaultName = (t: LevelTrack) => (t === 'total' ? DEFAULT_LEVEL_ROLE_NAME : `${LEVEL_TRACK_LABELS[t]}-Level {level}`);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; message?: string } | null>(null);
@@ -27,46 +27,23 @@ export function LevelRolesWizard({ canEdit, run, initialTrack }: { canEdit: bool
         <p className="font-display text-lg font-semibold">🪄 Level-Rollen automatisch erstellen</p>
       </div>
       {!open && (
-        // Alle drei Arten direkt sichtbar (Rückmeldung Philip: „Voice steht da nicht“)
         <div className="flex flex-wrap gap-2" data-testid="level-roles-tracks">
-          {LEVEL_TRACKS.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={t === 'total' ? 'btn-primary' : 'btn-ghost'}
-              disabled={!canEdit}
-              onClick={() => {
-                setTrack(t);
-                setTemplate(defaultName(t));
-                setOpen(true);
-              }}
-            >
-              {LEVEL_TRACK_ICONS[t]} {LEVEL_TRACK_LABELS[t]}-Level-Rollen erstellen
-            </button>
-          ))}
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!canEdit}
+            onClick={() => {
+              setTrack('total');
+              setTemplate(DEFAULT_LEVEL_ROLE_NAME);
+              setOpen(true);
+            }}
+          >
+            🪄 Level-Rollen erstellen
+          </button>
         </div>
       )}
-      <p className="text-fog-300">Legt für jedes Level eine Rolle an (Farbverlauf, ohne Rechte), sortiert sie richtig und trägt sie unten als Belohnung ein – fürs Gesamt-, Chat- oder Voice-Level. Gleichnamige Rollen werden übernommen statt doppelt angelegt.</p>
       {open && (
         <>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Für welches Level">
-            {LEVEL_TRACKS.map((t) => (
-              <label key={t} className={`cursor-pointer rounded-full border px-3 py-1 ${track === t ? 'border-coral-500 text-coral-400' : 'border-ink-700'}`}>
-                <input
-                  type="radio"
-                  name="level-track"
-                  className="sr-only"
-                  checked={track === t}
-                  onChange={() => {
-                    // Name mitwechseln, solange er noch der Standard der alten Art ist
-                    if (template === defaultName(track)) setTemplate(defaultName(t));
-                    setTrack(t);
-                  }}
-                />
-                {LEVEL_TRACK_ICONS[t]} {LEVEL_TRACK_LABELS[t]}
-              </label>
-            ))}
-          </div>
           <label className="grid gap-1">
             <span className="text-fog-300">Level (mit Komma getrennt)</span>
             <input className="input" value={levels} onChange={(e) => setLevels(e.target.value)} aria-label="Level für die Rollen" />

@@ -625,7 +625,7 @@ await page.getByText(/Gespeichert/).waitFor();
 // 0.80.0: Level-Rollen automatisch erstellen
 await page.reload();
 const rewardsBase = await page.getByLabel(/^Level für Belohnung/).count();
-await page.getByRole('button', { name: '⭐ Gesamt-Level-Rollen erstellen' }).click();
+await page.getByRole('button', { name: '🪄 Level-Rollen erstellen' }).click();
 await page.getByLabel('Level für die Rollen').fill('77, 88');
 await page.getByLabel('Name der Level-Rollen').fill('Stufe {level}');
 check((await page.getByRole('list', { name: 'Vorschau' }).innerText()).includes('Stufe 88'), 'Level-Rollen: Vorschau zeigt die Namen');
@@ -640,17 +640,19 @@ await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
-// 0.84.1: Voice direkt sichtbar – auch als Abkürzung auf der Bestenliste
+// 0.85.1: Freischalt-Kanäle je Level (Text-Chat + Sprachkanal, nur ab dem Level sichtbar)
 await page.goto(`${overview}/level`);
-await page.getByTestId('level-roles-shortcuts').getByRole('link', { name: '🎙️ Voice-Rollen' }).click();
-await page.waitForURL(/rollen=voice/);
-check((await page.getByLabel('Name der Level-Rollen').inputValue()) === 'Voice-Level {level}', 'Level-Rollen: Voice wählt passenden Namen');
-await page.getByLabel('Level für die Rollen').fill('3');
-await page.getByRole('button', { name: '1 Rolle(n) erstellen' }).click();
-await page.getByText(/als Voice-Level-Rollen eingetragen/).waitFor();
+await page.getByTestId('level-roles-shortcuts').getByRole('link', { name: '🔓 Level-Kanäle erstellen' }).click();
+await page.waitForURL(/kanaele=1/);
+await page.getByLabel('Level für die Kanäle').fill('4');
+check((await page.getByRole('list', { name: 'Vorschau der Level-Kanäle' }).innerText()).includes('level-4-chat'), 'Level-Kanäle: Vorschau zeigt Text-Chat');
+await page.getByRole('button', { name: '2 Kanäle erstellen' }).click();
+check(await page.getByText(/2 Level-Kanal\/Kanäle im Ordner/).waitFor().then(() => true, () => false), 'Level-Kanäle per Knopf erstellt (Rolle „Level 4“ automatisch)');
 await page.reload();
-check((await page.getByLabel(/^Voice-Level für Rolle/).count()) === 1, 'Voice-Level-Rolle per Knopf erstellt');
-await page.getByRole('button', { name: 'Voice-Rolle entfernen' }).click();
+const lvl4 = page.locator('input[aria-label^="Level für Belohnung"]');
+const lvlValues = await lvl4.evaluateAll((els) => els.map((e) => e.value));
+check(lvlValues.includes('4'), 'Level-Kanäle: Rolle „Level 4“ als Belohnung eingetragen');
+await page.getByRole('button', { name: 'Belohnung entfernen' }).nth(lvlValues.indexOf('4')).click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
 
