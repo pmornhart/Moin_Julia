@@ -1,5 +1,5 @@
 import { AuditLogEvent, PermissionFlagsBits, type APIEmbed, type AttachmentBuilder, type Guild, type User } from 'discord.js';
-import { logTarget, parseLoggingConfig, type LogCategory, type LoggingConfig } from '@moin/shared';
+import { logEventEnabled, logIgnoresMember, logTarget, parseLoggingConfig, type LogCategory, type LoggingConfig } from '@moin/shared';
 import type { BotContext } from '../../core/types.js';
 import type { LogUserRef } from './embeds.js';
 
@@ -23,15 +23,28 @@ export function logChannelIds(config: LoggingConfig): Set<string> {
 
 const warned = new Map<string, number>();
 
+/** Welches Ereignis, und wen betrifft es (für die Ausnahme-Listen) */
+export interface LogScope {
+  category: LogCategory;
+  event: string;
+  userId?: string | null;
+  roleIds?: readonly string[];
+}
+
 /** Schickt eine Log-Meldung in den Kanal der Kategorie. Pingt niemanden an. */
 export async function sendLog(
   bot: BotContext,
   guild: Guild,
-  category: LogCategory,
+  target: LogCategory | LogScope,
   payload: { embeds: APIEmbed[]; files?: AttachmentBuilder[] },
   config?: LoggingConfig,
 ): Promise<void> {
   const cfg = config ?? (await loggingConfig(bot, guild.id));
+  const scope: LogScope = typeof target === 'string' ? { category: target, event: '' } : target;
+  const category = scope.category;
+  // Einzelne Ereignisse und Ausnahmen (0.85.0)
+  if (scope.event && !logEventEnabled(cfg, category, scope.event)) return;
+  if (logIgnoresMember(cfg, scope.userId, scope.roleIds)) return;
   const channelId = logTarget(cfg, category);
   if (!channelId) return;
 

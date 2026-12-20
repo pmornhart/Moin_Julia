@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.85.0',
+    date: '2026-12-20',
+    title: 'Logging: genauer auswählen',
+    changes: [
+      { type: 'neu', text: 'Unter jeder Kategorie einzelne Ereignisse an/aus – z. B. nur gelöschte statt auch bearbeitete Nachrichten, nur Beitritte, nur Bans …', link: 'g:logging' },
+      { type: 'neu', text: 'Mitglieder mit bestimmten Rollen (z. B. das Team) oder einzelne Personen vom Log ausnehmen', link: 'g:logging' },
+      { type: 'besser', text: 'Ignorierte Kanäle gelten jetzt auch für Sprachkanäle', link: 'g:logging' },
+    ],
+  },
+  {
     version: '0.84.2',
     date: '2026-12-20',
     title: 'Julia antwortet schneller und zuverlässiger',

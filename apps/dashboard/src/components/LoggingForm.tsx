@@ -2,10 +2,10 @@
 
 import { KeepForm } from './KeepForm';
 import { useActionState } from 'react';
-import { LOG_CATEGORIES, LOG_CATEGORY_INFO, type LoggingConfig } from '@moin/shared';
+import { LOG_CATEGORIES, LOG_CATEGORY_INFO, LOG_EVENTS, type LoggingConfig } from '@moin/shared';
 import { saveLoggingSettings } from '@/app/g/[guildId]/logging/actions';
 import type { ActionResult } from '@/app/g/[guildId]/actions';
-import type { ChannelOption } from '@/lib/discord';
+import type { ChannelOption, DiscordRole } from '@/lib/discord';
 import { ChannelSelect } from './ChannelSelect';
 import { Switch } from './Switch';
 
@@ -14,17 +14,21 @@ export function LoggingForm({
   canEdit,
   config,
   channels,
+  roles = [],
 }: {
   guildId: string;
   canEdit: boolean;
   config: LoggingConfig;
   channels: ChannelOption[];
+  roles?: DiscordRole[];
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     (_prev, form) => saveLoggingSettings(guildId, form),
     null,
   );
-  const textChannels = channels.filter((c) => c.type === 0 || c.type === 5);
+  const textChannels = channels.filter((c) => c.type === 0 || c.type === 5 || c.type === 2 || c.type === 13);
+  const chip =
+    'flex cursor-pointer items-center gap-1.5 rounded-full border border-ink-600 bg-ink-850 px-3 py-1.5 text-sm has-checked:border-coral-500 has-checked:bg-coral-500/15 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-coral-500';
 
   return (
     <KeepForm action={action} className="grid max-w-4xl gap-6">
@@ -49,7 +53,7 @@ export function LoggingForm({
 
         <section className="card p-6">
           <h2 className="font-display text-lg font-semibold">Was wird geloggt?</h2>
-          <p className="mt-1 mb-4 text-sm text-fog-500">Jede Kategorie einzeln schalten und bei Bedarf in einen eigenen Kanal leiten.</p>
+          <p className="mt-1 mb-4 text-sm text-fog-500">Jede Kategorie einzeln schalten, bei Bedarf in einen eigenen Kanal leiten – und darunter genau auswählen, welche Ereignisse kommen sollen.</p>
           <ul className="divide-y divide-ink-700">
             {LOG_CATEGORIES.map((category) => {
               const info = LOG_CATEGORY_INFO[category];
@@ -73,6 +77,14 @@ export function LoggingForm({
                     emptyLabel="Standard-Kanal"
                     label={`Kanal für ${info.name.de}`}
                   />
+                  <div className="flex flex-wrap gap-2 sm:col-span-2 sm:pl-14" role="group" aria-label={`Ereignisse: ${info.name.de}`}>
+                    {Object.entries(LOG_EVENTS[category]).map(([event, label]) => (
+                      <label key={event} className={chip}>
+                        <input type="checkbox" name={`cat.${category}.ev.${event}`} defaultChecked={entry.events[event] !== false} className="sr-only" aria-label={`${info.name.de}: ${label}`} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
                 </li>
               );
             })}
@@ -91,7 +103,7 @@ export function LoggingForm({
             </div>
           </div>
           <div>
-            <p className="font-semibold">Diese Kanäle nicht loggen (nur Nachrichten)</p>
+            <p className="font-semibold">Diese Kanäle nicht loggen (Nachrichten und Sprachkanäle)</p>
             <p className="mb-3 text-sm text-fog-500">Zum Beispiel Spam- oder Bot-Kanäle. Log-Kanäle selbst werden automatisch ausgelassen.</p>
             <div className="flex flex-wrap gap-2">
               {textChannels.map((c) => (
@@ -106,12 +118,30 @@ export function LoggingForm({
                     defaultChecked={config.ignoredChannelIds.includes(c.id)}
                     className="sr-only"
                   />
-                  # {c.name}
+                  {c.type === 2 || c.type === 13 ? '🔊' : '#'} {c.name}
                 </label>
               ))}
               {textChannels.length === 0 && <p className="text-sm text-fog-500">Keine Kanäle gefunden.</p>}
             </div>
           </div>
+          <div>
+            <p className="font-semibold">Mitglieder mit diesen Rollen nicht loggen</p>
+            <p className="mb-3 text-sm text-fog-500">Zum Beispiel das Team – dann tauchen deren Nachrichten, Rollen-/Nickname-Änderungen und Sprachkanal-Wechsel nicht im Log auf. Bans, Kicks und Server-Änderungen kommen immer.</p>
+            <div className="flex flex-wrap gap-2" data-testid="logging-ignored-roles">
+              {roles.map((r) => (
+                <label key={r.id} className={chip}>
+                  <input type="checkbox" name="ignoredRoleIds" value={r.id} defaultChecked={config.ignoredRoleIds.includes(r.id)} className="sr-only" />
+                  @{r.name}
+                </label>
+              ))}
+              {roles.length === 0 && <p className="text-sm text-fog-500">Keine Rollen gefunden.</p>}
+            </div>
+          </div>
+          <label className="grid gap-1">
+            <span className="font-semibold">Diese Mitglieder nicht loggen</span>
+            <span className="text-sm text-fog-500">Nutzer-IDs, mit Komma getrennt (Rechtsklick auf die Person → „ID kopieren“).</span>
+            <input name="ignoredUserIds" className="input max-w-xl" defaultValue={config.ignoredUserIds.join(', ')} placeholder="z. B. 123456789012345678, 234567890123456789" />
+          </label>
         </section>
 
         <section className="rounded-2xl border border-ink-700 px-5 py-4 text-sm text-fog-500">

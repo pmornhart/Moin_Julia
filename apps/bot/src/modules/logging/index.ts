@@ -55,7 +55,7 @@ function setup(ctx: ModuleSetup): void {
     const config = await shouldLogMessage(ctx, message);
     if (!config || !message.guild) return;
     const locale = await bot.modules.locale(message.guildId);
-    await sendLog(bot, message.guild, 'messages', {
+    await sendLog(bot, message.guild, { category: 'messages', event: 'deleted', userId: message.author?.id, roleIds: message.member ? [...message.member.roles.cache.keys()] : [] }, {
       embeds: [
         messageDeletedEmbed({
           locale,
@@ -80,7 +80,7 @@ function setup(ctx: ModuleSetup): void {
     const config = await shouldLogMessage(ctx, message);
     if (!config) return;
     const locale = await bot.modules.locale(message.guildId);
-    await sendLog(bot, message.guild!, 'messages', {
+    await sendLog(bot, message.guild!, { category: 'messages', event: 'edited', userId: message.author.id, roleIds: message.member ? [...message.member.roles.cache.keys()] : [] }, {
       embeds: [
         messageEditedEmbed({
           locale,
@@ -109,7 +109,7 @@ function setup(ctx: ModuleSetup): void {
       })),
     );
     const file = new AttachmentBuilder(Buffer.from(transcript, 'utf8'), { name: `geloescht-${channel.name}.txt` });
-    await sendLog(bot, channel.guild, 'messages', {
+    await sendLog(bot, channel.guild, { category: 'messages', event: 'bulk' }, {
       embeds: [bulkDeletedEmbed({ locale, channelId: channel.id, count: messages.size, now: now() })],
       files: [file],
     }, config);
@@ -118,7 +118,7 @@ function setup(ctx: ModuleSetup): void {
   // ── Mitglieder ────────────────────────────────────────────────────────────
   on('guildMemberAdd', (m) => m.guild.id, async (member) => {
     const locale = await bot.modules.locale(member.guild.id);
-    await sendLog(bot, member.guild, 'members', {
+    await sendLog(bot, member.guild, { category: 'members', event: 'join', userId: member.id }, {
       embeds: [
         memberJoinedEmbed({
           locale,
@@ -139,12 +139,12 @@ function setup(ctx: ModuleSetup): void {
     if (ban) return;
     const kick = await findAudit(member.guild, AuditLogEvent.MemberKick, member.id);
     if (kick) {
-      await sendLog(bot, member.guild, 'moderation', {
+      await sendLog(bot, member.guild, { category: 'moderation', event: 'kick', userId: member.id }, {
         embeds: [moderationEmbed({ locale, kind: 'kick', user, moderator: kick.executor, reason: kick.reason, now: now() })],
       });
       return;
     }
-    await sendLog(bot, member.guild, 'members', {
+    await sendLog(bot, member.guild, { category: 'members', event: 'leave', userId: member.id, roleIds: member.partial ? [] : [...member.roles.cache.keys()] }, {
       embeds: [
         memberLeftEmbed({
           locale,
@@ -168,12 +168,12 @@ function setup(ctx: ModuleSetup): void {
       );
       if (added.length || removed.length) {
         const audit = await findAudit(after.guild, AuditLogEvent.MemberRoleUpdate, after.id);
-        await sendLog(bot, after.guild, 'memberUpdates', {
+        await sendLog(bot, after.guild, { category: 'memberUpdates', event: 'roles', userId: after.id, roleIds: [...after.roles.cache.keys()] }, {
           embeds: [rolesChangedEmbed({ locale, user, added, removed, moderator: audit?.executor ?? null, now: now() })],
         });
       }
       if (before.nickname !== after.nickname) {
-        await sendLog(bot, after.guild, 'memberUpdates', {
+        await sendLog(bot, after.guild, { category: 'memberUpdates', event: 'nickname', userId: after.id, roleIds: [...after.roles.cache.keys()] }, {
           embeds: [nickChangedEmbed({ locale, user, before: before.nickname, after: after.nickname, now: now() })],
         });
       }
@@ -183,7 +183,7 @@ function setup(ctx: ModuleSetup): void {
     const isTimedOut = after.isCommunicationDisabled();
     if (wasTimedOut !== isTimedOut || (isTimedOut && before.communicationDisabledUntilTimestamp !== after.communicationDisabledUntilTimestamp)) {
       const audit = await findAudit(after.guild, AuditLogEvent.MemberUpdate, after.id);
-      await sendLog(bot, after.guild, 'memberUpdates', {
+      await sendLog(bot, after.guild, { category: 'memberUpdates', event: 'timeout', userId: after.id, roleIds: [...after.roles.cache.keys()] }, {
         embeds: [
           timeoutEmbed({
             locale,
@@ -201,7 +201,7 @@ function setup(ctx: ModuleSetup): void {
   on('guildBanAdd', (b) => b.guild.id, async (ban) => {
     const locale = await bot.modules.locale(ban.guild.id);
     const audit = await findAudit(ban.guild, AuditLogEvent.MemberBanAdd, ban.user.id);
-    await sendLog(bot, ban.guild, 'moderation', {
+    await sendLog(bot, ban.guild, { category: 'moderation', event: 'ban', userId: ban.user.id }, {
       embeds: [
         moderationEmbed({
           locale,
@@ -218,7 +218,7 @@ function setup(ctx: ModuleSetup): void {
   on('guildBanRemove', (b) => b.guild.id, async (ban) => {
     const locale = await bot.modules.locale(ban.guild.id);
     const audit = await findAudit(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id);
-    await sendLog(bot, ban.guild, 'moderation', {
+    await sendLog(bot, ban.guild, { category: 'moderation', event: 'unban', userId: ban.user.id }, {
       embeds: [moderationEmbed({ locale, kind: 'unban', user: userRef(ban.user), moderator: audit?.executor ?? null, reason: null, now: now() })],
     });
   });
@@ -227,7 +227,7 @@ function setup(ctx: ModuleSetup): void {
   on('channelCreate', (c) => c.guild.id, async (channel) => {
     const locale = await bot.modules.locale(channel.guild.id);
     const audit = await findAudit(channel.guild, AuditLogEvent.ChannelCreate, channel.id);
-    await sendLog(bot, channel.guild, 'channels', {
+    await sendLog(bot, channel.guild, { category: 'channels', event: 'create' }, {
       embeds: [channelEmbed({ locale, kind: 'created', channelId: channel.id, name: channel.name, moderator: audit?.executor ?? null, now: now() })],
     });
   });
@@ -236,7 +236,7 @@ function setup(ctx: ModuleSetup): void {
     if (channel.type === ChannelType.DM) return;
     const locale = await bot.modules.locale(channel.guild.id);
     const audit = await findAudit(channel.guild, AuditLogEvent.ChannelDelete, channel.id);
-    await sendLog(bot, channel.guild, 'channels', {
+    await sendLog(bot, channel.guild, { category: 'channels', event: 'delete' }, {
       embeds: [channelEmbed({ locale, kind: 'deleted', channelId: channel.id, name: channel.name, moderator: audit?.executor ?? null, now: now() })],
     });
   });
@@ -247,7 +247,7 @@ function setup(ctx: ModuleSetup): void {
     const changes = diffChannel(locale, channelSnapshot(before), channelSnapshot(after));
     if (!changes.length) return; // z. B. nur Position oder Rechte verschoben
     const audit = await findAudit(after.guild, AuditLogEvent.ChannelUpdate, after.id);
-    await sendLog(bot, after.guild, 'channels', {
+    await sendLog(bot, after.guild, { category: 'channels', event: 'update' }, {
       embeds: [channelEmbed({ locale, kind: 'updated', channelId: after.id, name: after.name, changes, moderator: audit?.executor ?? null, now: now() })],
     });
   });
@@ -257,7 +257,7 @@ function setup(ctx: ModuleSetup): void {
     if (role.managed) return;
     const locale = await bot.modules.locale(role.guild.id);
     const audit = await findAudit(role.guild, AuditLogEvent.RoleCreate, role.id);
-    await sendLog(bot, role.guild, 'roles', {
+    await sendLog(bot, role.guild, { category: 'roles', event: 'create' }, {
       embeds: [roleEmbed({ locale, kind: 'created', roleId: role.id, name: role.name, color: role.color, moderator: audit?.executor ?? null, now: now() })],
     });
   });
@@ -265,7 +265,7 @@ function setup(ctx: ModuleSetup): void {
   on('roleDelete', (r) => r.guild.id, async (role) => {
     const locale = await bot.modules.locale(role.guild.id);
     const audit = await findAudit(role.guild, AuditLogEvent.RoleDelete, role.id);
-    await sendLog(bot, role.guild, 'roles', {
+    await sendLog(bot, role.guild, { category: 'roles', event: 'delete' }, {
       embeds: [roleEmbed({ locale, kind: 'deleted', roleId: role.id, name: role.name, color: role.color, moderator: audit?.executor ?? null, now: now() })],
     });
   });
@@ -282,7 +282,7 @@ function setup(ctx: ModuleSetup): void {
     const changes = diffRole(locale, snap(before), snap(after));
     if (!changes.length) return;
     const audit = await findAudit(after.guild, AuditLogEvent.RoleUpdate, after.id);
-    await sendLog(bot, after.guild, 'roles', {
+    await sendLog(bot, after.guild, { category: 'roles', event: 'update' }, {
       embeds: [
         roleEmbed({ locale, kind: 'updated', roleId: after.id, name: after.name, color: after.color, changes, moderator: audit?.executor ?? null, now: now() }),
       ],
@@ -295,7 +295,12 @@ function setup(ctx: ModuleSetup): void {
     if (!member || member.user.bot) return;
     const locale = await bot.modules.locale(after.guild.id);
     const embed = voiceEmbed({ locale, user: userRef(member.user), from: before.channelId, to: after.channelId, now: now() });
-    if (embed) await sendLog(bot, after.guild, 'voice', { embeds: [embed] });
+    if (!embed) return;
+    // Ignorierte Kanäle gelten auch hier
+    const cfg = await loggingConfig(bot, after.guild.id);
+    if ([before.channelId, after.channelId].some((id) => id && cfg.ignoredChannelIds.includes(id))) return;
+    const event = !before.channelId ? 'join' : !after.channelId ? 'leave' : 'move';
+    await sendLog(bot, after.guild, { category: 'voice', event, userId: member.id, roleIds: [...member.roles.cache.keys()] }, { embeds: [embed] }, cfg);
   });
 
   // ── Server & Einladungen ──────────────────────────────────────────────────
@@ -311,14 +316,14 @@ function setup(ctx: ModuleSetup): void {
     const changes = diffGuild(snap(before), snap(after));
     if (!changes.length) return;
     const audit = await findAudit(after, AuditLogEvent.GuildUpdate, after.id);
-    await sendLog(bot, after, 'server', { embeds: [serverUpdatedEmbed({ locale, changes, moderator: audit?.executor ?? null, now: now() })] });
+    await sendLog(bot, after, { category: 'server', event: 'settings' }, { embeds: [serverUpdatedEmbed({ locale, changes, moderator: audit?.executor ?? null, now: now() })] });
   });
 
   on('inviteCreate', (i) => i.guild?.id, async (invite) => {
     const guild = invite.guild && 'members' in invite.guild ? invite.guild : null;
     if (!guild) return;
     const locale = await bot.modules.locale(guild.id);
-    await sendLog(bot, guild, 'server', {
+    await sendLog(bot, guild, { category: 'server', event: 'inviteCreate', userId: invite.inviter?.id }, {
       embeds: [
         inviteEmbed({
           locale,
@@ -338,7 +343,7 @@ function setup(ctx: ModuleSetup): void {
     const guild = invite.guild && 'members' in invite.guild ? invite.guild : null;
     if (!guild) return;
     const locale = await bot.modules.locale(guild.id);
-    await sendLog(bot, guild, 'server', {
+    await sendLog(bot, guild, { category: 'server', event: 'inviteDelete' }, {
       embeds: [inviteEmbed({ locale, kind: 'deleted', code: invite.code, channelId: invite.channelId, inviter: null, maxUses: null, expiresAt: null, now: now() })],
     });
   });

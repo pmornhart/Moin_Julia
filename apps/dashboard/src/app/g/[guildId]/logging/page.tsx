@@ -2,7 +2,7 @@ import { parseLoggingConfig } from '@moin/shared';
 import { LoggingForm } from '@/components/LoggingForm';
 import { ModuleHeader } from '@/components/ModuleHeader';
 import { requireGuildAccess } from '@/lib/access';
-import { fetchGuildChannels, type ChannelOption } from '@/lib/discord';
+import { fetchGuildChannels, fetchGuildRoles, type ChannelOption, type DiscordRole } from '@/lib/discord';
 import { getModuleRow } from '@/lib/modules';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +14,10 @@ export default async function LoggingPage({ params }: { params: Promise<{ guildI
   const row = await getModuleRow(guildId, 'logging');
 
   let channels: ChannelOption[] = [];
+  let roles: DiscordRole[] = [];
   let channelsError = false;
   try {
-    channels = await fetchGuildChannels(guildId);
+    [channels, roles] = await Promise.all([fetchGuildChannels(guildId), fetchGuildRoles(guildId).catch(() => [])]);
   } catch {
     channelsError = true;
   }
@@ -34,7 +35,7 @@ export default async function LoggingPage({ params }: { params: Promise<{ guildI
           Die Kanäle konnten nicht geladen werden. Ist der Bot auf dem Server und der Bot-Token korrekt?
         </p>
       )}
-      <LoggingForm guildId={guildId} canEdit={canEdit} config={parseLoggingConfig(row.config)} channels={channels} />
+      <LoggingForm guildId={guildId} canEdit={canEdit} config={parseLoggingConfig(row.config)} channels={channels} roles={roles.filter((r) => !r.managed && r.id !== guildId)} />
     </>
   );
 }

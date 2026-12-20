@@ -126,3 +126,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Sofort-Meldungen 0.84.0 | 20.12.2026 | ⚡ Twitch/YouTube melden sich per Push sofort; Twitch alle 5 s, Kick 10 s, YouTube 1 Min., eigene Schleifen | [Bild](img/102-sofort-meldungen.png) | [102-sofort-meldungen.md](102-sofort-meldungen.md) |
 | Level-Rollen sichtbar 0.84.1 | 20.12.2026 | ⭐/💬/🎙️ Knöpfe für Gesamt-, Chat- und Voice-Level-Rollen direkt sichtbar, Abkürzungen auf der Bestenliste | – | – |
 | Julia schneller 0.84.2 | 20.12.2026 | „schreibt …“ bleibt sichtbar, schnellste Modell-Antwort gewinnt (parallel nach 8 s), keine Antworten Minuten später | – | – |
+| Logging-Auswahl 0.85.0 | 20.12.2026 | Einzelne Log-Ereignisse an/aus, Rollen und Mitglieder ausnehmen, ignorierte Kanäle auch für Sprachkanäle | [Bild](img/103-logging-auswahl.png) | [103-logging-auswahl.md](103-logging-auswahl.md) |

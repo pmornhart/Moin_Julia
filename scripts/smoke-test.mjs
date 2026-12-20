@@ -96,6 +96,23 @@ check((await page.getByRole('switch', { name: /Logging (ein|aus)schalten/ }).get
 await page.locator('input[name="cat.voice.enabled"]').click();
 await page.getByRole('button', { name: 'Speichern' }).click();
 await page.getByText(/Gespeichert/).waitFor();
+// 0.85.0: einzelne Ereignisse und Ausnahmen (Wunsch Philip: „mehr auswählen“)
+const editedChip = page.locator('label', { has: page.locator('input[name="cat.messages.ev.edited"]') });
+await editedChip.click();
+const roleChips = page.getByTestId('logging-ignored-roles').locator('label');
+const hasRoles = (await roleChips.count()) > 0;
+if (hasRoles) await roleChips.first().click();
+await page.fill('input[name="ignoredUserIds"]', '<@100000000000000777>, 100000000000000778 kaputt');
+await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/logging')), page.getByRole('button', { name: 'Speichern' }).click()]);
+await page.reload();
+check(!(await page.locator('input[name="cat.messages.ev.edited"]').isChecked()) && (await page.locator('input[name="cat.messages.ev.deleted"]').isChecked()), 'Logging: einzelnes Ereignis („Bearbeitet“) ausgeschaltet gespeichert');
+check((await page.inputValue('input[name="ignoredUserIds"]')) === '100000000000000777, 100000000000000778', 'Logging: ausgenommene Mitglieder gespeichert (IDs aus Erwähnungen gelesen)');
+if (hasRoles) check(await page.getByTestId('logging-ignored-roles').locator('input').first().isChecked(), 'Logging: ausgenommene Rolle gespeichert');
+// zurück
+await page.locator('label', { has: page.locator('input[name="cat.messages.ev.edited"]') }).click();
+if (hasRoles) await page.getByTestId('logging-ignored-roles').locator('label').first().click();
+await page.fill('input[name="ignoredUserIds"]', '');
+await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/logging')), page.getByRole('button', { name: 'Speichern' }).click()]);
 
 // ── Modul 2: Moderation ─────────────────────────────────────────────────────
 await page.goto(`${overview}/moderation`);

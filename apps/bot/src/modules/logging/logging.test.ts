@@ -132,4 +132,23 @@ describe('Logging-Modul (Verdrahtung)', () => {
     expect(channel.send).not.toHaveBeenCalled();
     expect(bot.logger.warn).toHaveBeenCalledOnce();
   });
+
+  it('0.85.0: einzelnes Ereignis aus – gelöscht kommt, bearbeitet nicht', async () => {
+    const { guild, channels, handlers } = setup({ ...baseConfig, categories: { messages: { channelId: MESSAGE_LOG, events: { deleted: false } } } });
+    await handlers.get('messageDelete')!(message(guild, CHAT));
+    expect(channels.get(MESSAGE_LOG)!.send).not.toHaveBeenCalled();
+    await handlers.get('guildMemberAdd')!({ id: '100000000000000203', guild, user: user('100000000000000203') });
+    expect(channels.get(DEFAULT_LOG)!.send).toHaveBeenCalledOnce();
+  });
+
+  it('0.85.0: Mitglieder mit ausgenommener Rolle oder ID werden nicht geloggt', async () => {
+    const TEAM = '100000000000000500';
+    const { guild, channels, handlers } = setup({ ...baseConfig, ignoredRoleIds: [TEAM], ignoredUserIds: ['100000000000000209'] });
+    const withRole = { ...message(guild, CHAT), member: { roles: { cache: new Map([[TEAM, {}]]) } } };
+    await handlers.get('messageDelete')!(withRole);
+    await handlers.get('messageDelete')!(message(guild, CHAT, user('100000000000000209')));
+    expect(channels.get(MESSAGE_LOG)!.send).not.toHaveBeenCalled();
+    await handlers.get('messageDelete')!(message(guild, CHAT));
+    expect(channels.get(MESSAGE_LOG)!.send).toHaveBeenCalledOnce();
+  });
 });

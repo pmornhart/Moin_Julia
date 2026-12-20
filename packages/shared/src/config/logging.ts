@@ -48,12 +48,27 @@ export const LOG_CATEGORY_INFO: Record<LogCategory, { icon: string; name: Record
   },
 };
 
+/** Einzelne Ereignisse je Kategorie (0.85.0, Wunsch Philip: „mehr auswählen“) – alles standardmäßig an */
+export const LOG_EVENTS = {
+  messages: { deleted: 'Gelöscht', edited: 'Bearbeitet', bulk: 'Massenlöschung' },
+  members: { join: 'Beitritt', leave: 'Austritt' },
+  memberUpdates: { roles: 'Rollen vergeben/entzogen', nickname: 'Nickname geändert', timeout: 'Timeout' },
+  moderation: { ban: 'Ban', unban: 'Entbannung', kick: 'Kick' },
+  channels: { create: 'Erstellt', delete: 'Gelöscht', update: 'Geändert' },
+  roles: { create: 'Erstellt', delete: 'Gelöscht', update: 'Geändert' },
+  voice: { join: 'Betreten', leave: 'Verlassen', move: 'Gewechselt' },
+  server: { settings: 'Server geändert', inviteCreate: 'Einladung erstellt', inviteDelete: 'Einladung gelöscht' },
+} as const satisfies Record<LogCategory, Record<string, string>>;
+export type LogEvent<C extends LogCategory = LogCategory> = keyof (typeof LOG_EVENTS)[C] & string;
+
 const snowflake = z.string().regex(/^\d{15,22}$/);
 
 const categorySchema = z.object({
   enabled: z.boolean().default(true),
   /** Eigener Kanal für diese Kategorie; null = Standard-Kanal */
   channelId: snowflake.nullable().default(null),
+  /** Einzelne Ereignisse aus (fehlt = an) */
+  events: z.record(z.string().max(40), z.boolean()).default({}),
 });
 
 const category = categorySchema.prefault({});
@@ -76,6 +91,10 @@ export const loggingConfigSchema = z.object({
   ignoredChannelIds: z.array(snowflake).max(100).default([]),
   /** Nachrichten von Bots ignorieren */
   ignoreBots: z.boolean().default(true),
+  /** Mitglieder mit diesen Rollen nicht loggen (Nachrichten, Mitglieder-Änderungen, Sprachkanäle) */
+  ignoredRoleIds: z.array(snowflake).max(100).default([]),
+  /** Diese Mitglieder nicht loggen */
+  ignoredUserIds: z.array(snowflake).max(100).default([]),
 });
 
 export type LoggingConfig = z.infer<typeof loggingConfigSchema>;
@@ -91,4 +110,16 @@ export function logTarget(config: LoggingConfig, category: LogCategory): string 
   const entry = config.categories[category];
   if (!entry.enabled) return null;
   return entry.channelId ?? config.defaultChannelId;
+}
+
+/** Ist ein einzelnes Ereignis an? (Kategorie aus → nie) */
+export function logEventEnabled(config: LoggingConfig, category: LogCategory, event: string): boolean {
+  const entry = config.categories[category];
+  return entry.enabled && entry.events[event] !== false;
+}
+
+/** Mitglied (oder sein Rollen-Satz) steht auf der Ausnahme-Liste */
+export function logIgnoresMember(config: LoggingConfig, userId: string | null | undefined, roleIds: readonly string[] = []): boolean {
+  if (userId && config.ignoredUserIds.includes(userId)) return true;
+  return roleIds.some((r) => config.ignoredRoleIds.includes(r));
 }
