@@ -9,6 +9,7 @@ import { appSettings } from '@/lib/config';
 import { db } from '@/lib/db';
 import { fetchGuildChannels, fetchGuildRoles, type ChannelOption, type DiscordRole } from '@/lib/discord';
 import { getModuleRow } from '@/lib/modules';
+import { pushStatus } from '@/lib/push';
 import { alertsTabs } from '@/lib/tabs';
 
 export const dynamic = 'force-dynamic';
@@ -28,10 +29,11 @@ export default async function AlertsPage({ params, searchParams }: { params: Pro
   const { feed: selected } = await searchParams;
   const { canEdit } = await requireGuildAccess(guildId);
   const row = await getModuleRow(guildId, 'alerts');
-  const [feeds, settings, own] = await Promise.all([
+  const [feeds, settings, own, push] = await Promise.all([
     db().socialFeed.findMany({ where: { guildId }, orderBy: { createdAt: 'asc' } }),
     appSettings(),
     loadGuildSecrets(db(), guildId).catch(() => null),
+    pushStatus(),
   ]);
   let channels: ChannelOption[] = [];
   let roles: DiscordRole[] = [];
@@ -92,6 +94,20 @@ export default async function AlertsPage({ params, searchParams }: { params: Pro
               + Kanal hinzufügen
             </Link>
           )}
+          {feeds.length > 0 && (
+            <div className="mt-2 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 text-xs text-fog-300" data-testid="alerts-push-status">
+              <p className="font-semibold text-fog-100">⚡ Sofort-Meldungen</p>
+              <p className="mt-1">Twitch und YouTube melden sich selbst, sobald ein Stream startet oder ein Video erscheint. Sonst prüft der Bot Twitch alle 5 s, Kick alle 10 s und YouTube jede Minute.</p>
+              {push ? (
+                <ul className="mt-2 grid gap-0.5">
+                  <li>Twitch: {push.twitch}</li>
+                  <li>YouTube: {push.youtube}</li>
+                </ul>
+              ) : (
+                <p className="mt-2">Stand kommt vom Bot (innerhalb von 30 s nach dem Start).</p>
+              )}
+            </div>
+          )}
         </aside>
         <section className="min-w-0">
           {selected === 'neu' || parsed?.success ? (
@@ -106,7 +122,7 @@ export default async function AlertsPage({ params, searchParams }: { params: Pro
                       {currentState?.live ? ` · gerade live: „${currentState.live.title || 'ohne Titel'}“` : ''}
                     </>
                   ) : (
-                    <>⏳ Noch nicht geprüft – der Bot schaut innerhalb einer Minute nach{row.enabled ? '' : ' (sobald das Modul an ist)'}.</>
+                    <>⏳ Noch nicht geprüft – der Bot schaut in wenigen Sekunden nach{row.enabled ? '' : ' (sobald das Modul an ist)'}.</>
                   )}
                 </div>
               )}

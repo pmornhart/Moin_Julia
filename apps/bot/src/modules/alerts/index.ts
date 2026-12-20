@@ -17,6 +17,8 @@ import {
 import { loadGuildSecrets, loadSettings, type Prisma } from '@moin/db';
 import {
   alertTextHasPing,
+  PUSH_GRACE_MS,
+  type ConfigEvent,
   feedSchema,
   fillAlertText,
   parseFeedState,
@@ -47,21 +49,31 @@ import {
   type FeedEntry,
   type LiveStream,
 } from './logic.js';
-import { kickStreams, twitchLatestVod, twitchSchedule, twitchStreams, twitchUserId, youtubeFeed, youtubeIsShort, youtubeWatchPage } from './platforms.js';
+import { kickStreams, twitchChannelInfo, twitchLatestVod, twitchSchedule, twitchStreams, twitchUserId, youtubeFeed, youtubeIsShort, youtubeWatchPage } from './platforms.js';
 import { SELF_SERVICE_FORBIDDEN, safeRoleIds } from '../../core/role-safety.js';
 import { guardedRound } from '../../core/self-heal.js';
+import { ensurePushSubscriptions, youtubePushActive } from './push.js';
 
 /**
- * Social Media wie bei GalaxyBot: Twitch/Kick alle 15 Sekunden (gebündelt, ein Aufruf für alle Kanäle),
- * YouTube-Feeds alle 5 Minuten. Twitch/Kick in vier Darstellungen: klassisch (vorhandener Kanal), eigener
+ * Social Media wie bei GalaxyBot, aber schneller: Twitch alle 5 s, Kick alle 10 s (gebündelt, ein Aufruf
+ * für alle Kanäle), YouTube jede Minute – jede Plattform in eigener Schleife, damit eine langsame Plattform
+ * die anderen nicht aufhält. Dazu „Push“: Twitch (EventSub) und YouTube (WebSub) melden sich selbst, sobald
+ * ein Stream startet bzw. ein Video erscheint (nur mit öffentlicher https-Dashboard-Adresse). Twitch/Kick in vier Darstellungen: klassisch (vorhandener Kanal), eigener
  * Kanal, eigene Kategorie mit Info-Kanälen oder Discord-Event. Dazu Ping-Knopf zum Selbst-Abonnieren,
  * Aufzeichnung (VoD) als Thread und Streamplan. „Offline“ gilt erst nach zwei Abfragen (kein Flackern).
  */
 
-const ROUND_MS = 15_000;
-const YOUTUBE_EVERY_MS = 5 * 60_000;
-const YOUTUBE_LIVE_EVERY_MS = 2 * 60_000;
+const TWITCH_EVERY_MS = 5_000;
+const KICK_EVERY_MS = 10_000;
+const YOUTUBE_TICK_MS = 15_000;
+/** YouTube-Feed: jede Minute; ist Push aktiv, reicht alle 5 Minuten als Sicherheitsnetz */
+const YOUTUBE_EVERY_MS = 60_000;
+const YOUTUBE_PUSH_EVERY_MS = 5 * 60_000;
+const YOUTUBE_LIVE_EVERY_MS = 60_000;
 const SCHEDULE_EVERY_MS = 30 * 60_000;
+const PUSH_SETUP_EVERY_MS = 30 * 60_000;
+/** Länger wartet eine Push-Meldung nicht auf eine laufende Runde derselben Plattform */
+const LOCK_WAIT_MS = 60_000;
 
 type Creds = { clientId: string; secret: string };
 
@@ -75,6 +87,19 @@ interface Feed {
 }
 
 const lastYoutubeFetch = new Map<string, number>();
+/** Wann ein Stream per Push gestartet wurde (Feed-ID → Zeit): solange zählt „API kennt ihn noch nicht“ nicht als offline */
+const pushedAt = new Map<string, number>();
+
+type Area = 'twitch' | 'kick' | 'youtube';
+const locks = new Map<Area, Promise<unknown>>();
+/** Runden und Push-Meldungen einer Plattform nacheinander – sonst könnte eine Meldung doppelt kommen */
+async function serial<T>(area: Area, run: () => Promise<T>): Promise<T> {
+  const before = locks.get(area) ?? Promise.resolve();
+  const wait = Promise.race([before.catch(() => undefined), new Promise((r) => setTimeout(r, LOCK_WAIT_MS).unref())]);
+  const mine = wait.then(run);
+  locks.set(area, mine.catch(() => undefined));
+  return mine;
+}
 
 function sendable(guild: Guild, channelId: string): SendableChannels | null {
   const channel = channelId ? guild.channels.cache.get(channelId) : undefined;
@@ -308,6 +333,10 @@ async function endLive(bot: BotContext, feed: Feed): Promise<void> {
 }
 
 async function handleLive(bot: BotContext, feed: Feed, stream: LiveStream | null, url: string): Promise<void> {
+  // Per Push gestartet, aber die Stream-Liste von Twitch kennt ihn noch nicht → kein „offline“
+  const pushed = pushedAt.get(feed.id);
+  if (!stream && feed.state.live && pushed && Date.now() - pushed < PUSH_GRACE_MS) return;
+  if (stream) pushedAt.delete(feed.id);
   const { decision, misses } = decideLiveDebounced(feed.state, stream);
   feed.state.misses = misses;
   if (decision === 'none') {
@@ -339,10 +368,11 @@ async function handleLive(bot: BotContext, feed: Feed, stream: LiveStream | null
   }
 }
 
-async function handleYoutube(bot: BotContext, feed: Feed, xml: string, now: Date): Promise<void> {
+async function handleYoutube(bot: BotContext, feed: Feed, xml: string, now: Date, push = false): Promise<void> {
   const entries = parseYoutubeFeed(xml);
-  if (!feed.data.displayName) feed.data.displayName = youtubeFeedTitle(xml);
+  if (!feed.data.displayName && !push) feed.data.displayName = youtubeFeedTitle(xml);
   if (!feed.state.initialized) {
+    if (push) return; // erst die normale Abfrage merkt sich die vorhandenen Videos
     feed.state.seen = rememberSeen([], entries.map((e) => e.videoId));
     feed.state.initialized = true;
     return;
@@ -491,11 +521,12 @@ async function scheduleRound(bot: BotContext, feed: Feed, force = false): Promis
 }
 
 async function youtubeRound(bot: BotContext, feeds: Feed[], now: Date): Promise<void> {
+  const push = await youtubePushActive(bot, [...new Set(feeds.map((f) => f.data.channelKey))]);
   const byChannel = new Map<string, Feed[]>();
   for (const feed of feeds) byChannel.set(feed.data.channelKey, [...(byChannel.get(feed.data.channelKey) ?? []), feed]);
   for (const [channelId, list] of byChannel) {
     const anyLive = list.some((f) => f.state.live);
-    const due = now.getTime() - (lastYoutubeFetch.get(channelId) ?? 0) >= (anyLive ? YOUTUBE_LIVE_EVERY_MS : YOUTUBE_EVERY_MS);
+    const due = now.getTime() - (lastYoutubeFetch.get(channelId) ?? 0) >= (anyLive ? YOUTUBE_LIVE_EVERY_MS : push.has(channelId) ? YOUTUBE_PUSH_EVERY_MS : YOUTUBE_EVERY_MS);
     const fresh = list.some((f) => !f.state.initialized);
     if (!due && !fresh) continue;
     lastYoutubeFetch.set(channelId, now.getTime());
@@ -519,24 +550,98 @@ async function youtubeRound(bot: BotContext, feeds: Feed[], now: Date): Promise<
   }
 }
 
-/** Eine Prüf-Runde (Doppelstart verhindert der Taktgeber mit Höchstdauer – siehe onReady) */
-export async function alertsRound(bot: BotContext): Promise<void> {
-  const feeds = await activeFeeds(bot);
-  const now = new Date();
-  await streamRound(bot, 'twitch', feeds.filter((f) => f.data.platform === 'twitch'));
-  await streamRound(bot, 'kick', feeds.filter((f) => f.data.platform === 'kick'));
-  await youtubeRound(bot, feeds.filter((f) => f.data.platform === 'youtube'), now);
+/** Prüf-Runde einer Plattform (Doppelstart verhindert der Taktgeber mit Höchstdauer – siehe onReady) */
+export async function platformRound(bot: BotContext, area: Area): Promise<void> {
+  await serial(area, async () => {
+    const feeds = (await activeFeeds(bot)).filter((f) => f.data.platform === area);
+    if (area === 'youtube') await youtubeRound(bot, feeds, new Date());
+    else await streamRound(bot, area, feeds);
+  });
 }
 
-/** Taktgeber pro Bot: hängt eine Runde länger als 5 Minuten, wird sie abgelöst (Selbstheilung) */
-const runners = new WeakMap<BotContext, () => Promise<void>>();
-function runnerFor(bot: BotContext): () => Promise<void> {
-  let run = runners.get(bot);
+/** Alle Plattformen nacheinander (z. B. „Jetzt prüfen“ im Dashboard, Tests) */
+export async function alertsRound(bot: BotContext): Promise<void> {
+  await platformRound(bot, 'twitch');
+  await platformRound(bot, 'kick');
+  await platformRound(bot, 'youtube');
+}
+
+const AREA_LABEL: Record<Area, string> = { twitch: 'Social Media (Twitch)', kick: 'Social Media (Kick)', youtube: 'Social Media (YouTube)' };
+
+/** Taktgeber pro Bot und Plattform: hängt eine Runde länger als 5 Minuten, wird sie abgelöst (Selbstheilung) */
+const runners = new WeakMap<BotContext, Map<Area, () => Promise<void>>>();
+function runnerFor(bot: BotContext, area: Area): () => Promise<void> {
+  let map = runners.get(bot);
+  if (!map) runners.set(bot, (map = new Map()));
+  let run = map.get(area);
   if (!run) {
-    run = guardedRound(bot, 'Social Media', 5 * 60_000, () => alertsRound(bot));
-    runners.set(bot, run);
+    run = guardedRound(bot, AREA_LABEL[area], 5 * 60_000, () => platformRound(bot, area));
+    map.set(area, run);
   }
   return run;
+}
+
+type PushEvent = Extract<ConfigEvent, { type: 'alerts-push' }>;
+
+/** Twitch meldet „Stream gestartet“: sofort posten (Titel/Spiel aus der Kanal-Info, falls die Stream-Liste noch hinkt) */
+async function twitchPush(bot: BotContext, event: Extract<PushEvent, { platform: 'twitch' }>): Promise<void> {
+  const feeds = (await activeFeeds(bot)).filter((f) => f.data.platform === 'twitch' && f.data.channelKey.toLowerCase() === event.login);
+  if (!feeds.length) return;
+  const settings = await loadSettings(bot.prisma);
+  const instance = settings.twitchClientId && settings.twitchClientSecret ? { clientId: settings.twitchClientId, secret: settings.twitchClientSecret } : null;
+  const cache = new Map<string, Creds | null>();
+  for (const feed of feeds) {
+    feed.creds = await credsFor(bot, 'twitch', feed.guild.id, instance, cache);
+    if (feed.state.live?.streamId === event.streamId) continue; // schon gemeldet
+    let stream: LiveStream | null = null;
+    if (feed.creds) {
+      // Erst die Stream-Liste (mit Zuschauern/Bild) – kennt sie ihn noch nicht, die Kanal-Info
+      stream = (await twitchStreams([event.login], feed.creds).catch(() => new Map<string, LiveStream>())).get(event.login) ?? null;
+      if (!stream) {
+        const info = await twitchChannelInfo(event.userId, feed.creds).catch(() => null);
+        stream = {
+          id: event.streamId,
+          title: info?.title ?? '',
+          game: info?.game ?? '',
+          viewers: null,
+          startedAt: event.startedAt,
+          thumbnail: `https://static-cdn.jtvnw.net/previews-ttv/live_user_${event.login}-{width}x{height}.jpg`,
+          displayName: info?.displayName ?? feed.data.displayName,
+          userId: event.userId,
+        };
+      }
+    }
+    if (!stream) continue;
+    let error: string | null = null;
+    try {
+      await handleLive(bot, feed, stream, platformUrl('twitch', feed.data.channelKey));
+      pushedAt.set(feed.id, Date.now());
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+    await saveFeed(bot, feed, error);
+  }
+}
+
+/** YouTube meldet ein neues Video: nur die Meldung selbst auswerten (der Feed hinkt oft Minuten hinterher) */
+async function youtubePush(bot: BotContext, event: Extract<PushEvent, { platform: 'youtube' }>): Promise<void> {
+  const feeds = (await activeFeeds(bot)).filter((f) => f.data.platform === 'youtube' && f.data.channelKey === event.channelId);
+  const now = new Date();
+  for (const feed of feeds) {
+    let error: string | null = null;
+    try {
+      await handleYoutube(bot, feed, event.xml, now, true);
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+    await saveFeed(bot, feed, error);
+  }
+}
+
+/** Push aus dem Dashboard (Twitch/YouTube haben sich gemeldet) */
+export async function handleAlertsPush(bot: BotContext, event: PushEvent): Promise<void> {
+  if (event.platform === 'twitch') await serial('twitch', () => twitchPush(bot, event));
+  else await serial('youtube', () => youtubePush(bot, event));
 }
 
 /** Test-Meldung aus dem Dashboard: zeigt, wie es aussehen wird (ohne Pings) */
@@ -578,9 +683,18 @@ async function onPingButton(bot: BotContext, interaction: Parameters<NonNullable
 export const alertsModule: BotModule = {
   id: 'alerts',
   onReady(bot) {
-    const run = () => void runnerFor(bot)();
-    setInterval(run, ROUND_MS).unref();
-    setTimeout(run, 10_000).unref();
+    const start = (area: Area, every: number, delay: number) => {
+      const run = () => void runnerFor(bot, area)();
+      setInterval(run, every).unref();
+      setTimeout(run, delay).unref();
+    };
+    start('twitch', TWITCH_EVERY_MS, 10_000);
+    start('kick', KICK_EVERY_MS, 12_000);
+    start('youtube', YOUTUBE_TICK_MS, 14_000);
+    // Push-Abos bei Twitch/YouTube anlegen bzw. erneuern
+    const setup = guardedRound(bot, 'Social Media (Push)', 10 * 60_000, () => ensurePushSubscriptions(bot));
+    setInterval(() => void setup(), PUSH_SETUP_EVERY_MS).unref();
+    setTimeout(() => void setup(), 30_000).unref();
   },
   async onComponent({ interaction, action, args, locale, bot }) {
     if (action === 'ping' && args[0]) return onPingButton(bot, interaction, args[0], locale);
@@ -592,7 +706,8 @@ export const alertsModule: BotModule = {
     if (kind === 'test' && id) return sendTest(bot, guild, id);
     if (kind === 'check') {
       lastYoutubeFetch.clear();
-      return runnerFor(bot)();
+      await Promise.all((['twitch', 'kick', 'youtube'] as const).map((area) => runnerFor(bot, area)()));
+      return;
     }
   },
 };

@@ -13,6 +13,7 @@ import { applyPresence } from './core/presence.js';
 import { isMaintenance, setMaintenance } from './core/maintenance.js';
 import type { BotContext } from './core/types.js';
 import { botModules } from './modules/index.js';
+import { handleAlertsPush } from './modules/alerts/index.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL, env.LOG_PRETTY);
@@ -203,6 +204,10 @@ async function startBot(token: string, applicationId: string): Promise<void> {
           .then((s) => applyPresence(discord, parsePresence(s.botPresence), version))
           .catch((error: unknown) => logger.warn({ err: error }, 'Status nicht übernommen'));
       }
+      return;
+    }
+    if (event.type === 'alerts-push') {
+      if (discord.isReady()) handleAlertsPush(bot, event).catch((error: unknown) => logger.warn({ err: error }, 'Social Media: Push nicht verarbeitet'));
       return;
     }
     if (event.type === 'module-action') {

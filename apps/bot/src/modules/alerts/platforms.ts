@@ -175,3 +175,70 @@ export async function youtubeIsShort(videoId: string, f: Fetch = fetch): Promise
   const res = await f(`${YOUTUBE}/shorts/${encodeURIComponent(videoId)}`, { method: 'HEAD', redirect: 'manual', headers: YOUTUBE_HEADERS }).catch(() => null);
   return res?.status === 200;
 }
+
+// ── Push-Abos (Twitch EventSub, YouTube WebSub) ─────────────────────────────
+
+const YOUTUBE_HUB = process.env.YOUTUBE_HUB_URL ?? 'https://pubsubhubbub.appspot.com/subscribe';
+
+export interface EventSubSub {
+  id: string;
+  status: string;
+  userId: string;
+  callback: string;
+}
+
+async function twitchHeaders(creds: { clientId: string; secret: string }, f: Fetch): Promise<Record<string, string>> {
+  const token = await appToken('twitch', creds.clientId, creds.secret, f);
+  return { 'client-id': creds.clientId, authorization: `Bearer ${token}` };
+}
+
+/** Bestehende „stream.online“-Abos dieser App */
+export async function twitchEventSubList(creds: { clientId: string; secret: string }, f: Fetch = fetch): Promise<EventSubSub[]> {
+  const headers = await twitchHeaders(creds, f);
+  const subs: EventSubSub[] = [];
+  let cursor = '';
+  for (let page = 0; page < 20; page++) {
+    const res = await f(`${TWITCH_API}/eventsub/subscriptions?type=stream.online${cursor ? `&after=${encodeURIComponent(cursor)}` : ''}`, { headers });
+    if (res.status === 401) tokens.delete(tokenKey('twitch', creds.clientId));
+    if (!res.ok) throw new Error(`Twitch-Abos: HTTP ${res.status}`);
+    const json = (await res.json()) as { data: { id: string; status: string; condition: { broadcaster_user_id?: string }; transport: { callback?: string } }[]; pagination?: { cursor?: string } };
+    for (const s of json.data) subs.push({ id: s.id, status: s.status, userId: s.condition.broadcaster_user_id ?? '', callback: s.transport.callback ?? '' });
+    cursor = json.pagination?.cursor ?? '';
+    if (!cursor) break;
+  }
+  return subs;
+}
+
+export async function twitchEventSubCreate(userId: string, callback: string, secret: string, creds: { clientId: string; secret: string }, f: Fetch = fetch): Promise<void> {
+  const headers = { ...(await twitchHeaders(creds, f)), 'content-type': 'application/json' };
+  const res = await f(`${TWITCH_API}/eventsub/subscriptions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ type: 'stream.online', version: '1', condition: { broadcaster_user_id: userId }, transport: { method: 'webhook', callback, secret } }),
+  });
+  // 409 = gibt es schon
+  if (!res.ok && res.status !== 409) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Twitch-Abo nicht angelegt (HTTP ${res.status}${text ? `: ${text.slice(0, 160)}` : ''})`);
+  }
+}
+
+export async function twitchEventSubDelete(id: string, creds: { clientId: string; secret: string }, f: Fetch = fetch): Promise<void> {
+  await f(`${TWITCH_API}/eventsub/subscriptions?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: await twitchHeaders(creds, f) });
+}
+
+/** Titel/Spiel sofort (die Kanal-Info ist bei Twitch aktuell, die Stream-Liste hinkt manchmal hinterher) */
+export async function twitchChannelInfo(userId: string, creds: { clientId: string; secret: string }, f: Fetch = fetch): Promise<{ title: string; game: string; displayName: string } | null> {
+  const res = await f(`${TWITCH_API}/channels?broadcaster_id=${encodeURIComponent(userId)}`, { headers: await twitchHeaders(creds, f) });
+  if (!res.ok) return null;
+  const { data } = (await res.json()) as { data: { title: string; game_name: string; broadcaster_name: string }[] };
+  const c = data[0];
+  return c ? { title: c.title, game: c.game_name, displayName: c.broadcaster_name } : null;
+}
+
+/** YouTube-Kanal beim Hub abonnieren (der Hub prüft danach selbst die Rückruf-Adresse) */
+export async function youtubeSubscribe(topic: string, callback: string, secret: string, leaseSeconds: number, f: Fetch = fetch): Promise<void> {
+  const body = new URLSearchParams({ 'hub.callback': callback, 'hub.topic': topic, 'hub.verify': 'async', 'hub.mode': 'subscribe', 'hub.secret': secret, 'hub.lease_seconds': String(leaseSeconds) });
+  const res = await f(YOUTUBE_HUB, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  if (!res.ok) throw new Error(`YouTube-Hub antwortet mit HTTP ${res.status}`);
+}

@@ -25,6 +25,12 @@ const page = await browser.newPage();
 const health = await page.request.get(`${base}/api/health`);
 check(health.ok(), `Healthcheck antwortet (${health.status()})`);
 
+// Sofort-Meldungen: ohne gültige Signatur nimmt das Dashboard nichts an
+const pushTwitch = await page.request.post(`${base}/api/push/twitch`, { data: '{"subscription":{"type":"stream.online"}}', headers: { 'content-type': 'application/json', 'twitch-eventsub-message-id': 'x', 'twitch-eventsub-message-timestamp': new Date().toISOString(), 'twitch-eventsub-message-signature': 'sha256=00', 'twitch-eventsub-message-type': 'notification' } });
+check(pushTwitch.status() === 403, `Twitch-Push ohne gültige Signatur wird abgelehnt (${pushTwitch.status()})`);
+const pushYt = await page.request.get(`${base}/api/push/youtube?hub.mode=subscribe&hub.challenge=abc&hub.topic=${encodeURIComponent('https://www.youtube.com/xml/feeds/videos.xml?channel_id=UCzzzzzzzzzzzzzzzzzzzzzz')}`);
+check(pushYt.status() === 404, `YouTube-Abo für unbekannten Kanal wird nicht bestätigt (${pushYt.status()})`);
+
 await page.goto(`${base}/api/auth/demo`);
 check(page.url().endsWith('/servers'), 'Demo-Login leitet zur Server-Auswahl');
 

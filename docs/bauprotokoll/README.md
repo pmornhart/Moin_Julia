@@ -123,3 +123,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Kanäle per Knopf 0.83.0 | 18.12.2026 | ✨ „Erstellen“ neben den Kanal-Auswahlen: Kanal im Ordner („🤖 Moin Julia“ / „🛡️ Team“) anlegen, eintragen, speichern | [Bild](img/101-kanaele-per-knopf.png) | [101-kanaele-per-knopf.md](101-kanaele-per-knopf.md) |
 | Level-up-Kanal 0.83.1 | 19.12.2026 | „✨ Eigenen Level-up-Kanal erstellen“ immer sichtbar (vorher nur bei „fester Kanal“) | – | – |
 | NVIDIA Modell-Wechsel 0.83.2 | 19.12.2026 | Julia probiert bis zu 6 NVIDIA-Chat-Modelle pro Nachricht, auch bei Limit/leer/Server-Fehler; Denk-Modelle antworten direkt; Belohnungen-„Gespeichert“ behoben | – | – |
+| Sofort-Meldungen 0.84.0 | 20.12.2026 | ⚡ Twitch/YouTube melden sich per Push sofort; Twitch alle 5 s, Kick 10 s, YouTube 1 Min., eigene Schleifen | [Bild](img/102-sofort-meldungen.png) | [102-sofort-meldungen.md](102-sofort-meldungen.md) |

@@ -16,7 +16,11 @@ export type ConfigEvent =
   /** Status/Aktivität des Bots geändert (System → Bot-Profil) */
   | { type: 'presence' }
   /** Wartungsmodus an/aus (System → Wartung) */
-  | { type: 'maintenance' };
+  | { type: 'maintenance' }
+  /** Twitch meldet per Push: Stream ist gerade gestartet */
+  | { type: 'alerts-push'; platform: 'twitch'; login: string; userId: string; streamId: string; startedAt: string }
+  /** YouTube meldet per Push: neues Video/Stream (XML der Meldung) */
+  | { type: 'alerts-push'; platform: 'youtube'; channelId: string; xml: string };
 
 /**
  * online = verbunden; connecting = Anmeldung bei Discord läuft; setup = Einrichtung fehlt;

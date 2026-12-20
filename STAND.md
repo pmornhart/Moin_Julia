@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.83.2** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.84.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.83.2): Unit 599 (shared 261, bot 331, db 7), Klick 295/295.
+- Tests laut letztem Stand (0.84.0): Unit 606 (shared 265, bot 334, db 7), Klick 297/297.
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-20: 0.84.0 Sofort-Meldungen: Twitch/YouTube per Push (EventSub/WebSub), Twitch 5 s, Kick 10 s, YouTube 1 Min. – Wunsch Philip „Announcements schneller“
 - 2026-12-19: 0.83.2 NVIDIA: Julia wechselt durch alle Chat-Modelle, bis eins antwortet (auch bei 429/leer/Server-Fehler), Denken aus – Fehler Philip, dringend
 - 2026-12-19: 0.83.1 Level: Knopf „✨ Eigenen Level-up-Kanal erstellen“ immer sichtbar (Philip fand den Knopf nicht)
 - 2026-12-18: 0.83.0 Kanäle per Knopf („✨ Erstellen“ neben Kanal-Auswahlen, Ordner „🤖 Moin Julia“ / „🛡️ Team“) – Wunsch Philip
@@ -39,6 +40,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 
 ## Offen / Nächste Schritte
 - Keine offenen Wünsche in der Liste. Philip: Spam-Sperre (0.82.0) und „✨ Erstellen“ (0.83.0) testen (Bot braucht „Kanäle verwalten“ + „Server verwalten“).
+- Philip: nach dem Update auf 0.84.0 unter Social Media nachsehen, ob „⚡ Sofort-Meldungen“ für Twitch/YouTube „aktiv“ zeigt (braucht Dashboard-URL https://moinjulia.morncloud.de unter System), dann live gehen und testen.
 - Philip: nach dem Update auf 0.83.2 Julia mit NVIDIA testen (Modell-Wechsel, „Testen“ im Dashboard zeigt das antwortende Modell); „Jetzt einrichten“ bei Julia → Sprachkanäle testen; Statistik-Bots prüfen.
 - Streamer-Modus eingestellt (0.79.0). Keine offenen Bausteine; neue Wünsche ans **Ende** von `FORTSCHRITT.md`.
 - Offenes GitHub-Issue **#1** (Abhängigkeiten): `opusscript` bleibt auf 0.0.8, weil `prism-media` 1.3.5 `^0.0.8` verlangt.

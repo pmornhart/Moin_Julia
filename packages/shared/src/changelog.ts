@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.84.0',
+    date: '2026-12-20',
+    title: 'Social Media: Meldungen kommen schneller',
+    changes: [
+      { type: 'neu', text: '⚡ Sofort-Meldungen: Twitch und YouTube melden sich selbst, sobald ein Stream startet oder ein Video erscheint – die Meldung kommt in Sekunden (braucht eine öffentliche https-Dashboard-Adresse)', link: 'g:alerts' },
+      { type: 'besser', text: 'Twitch wird alle 5 s geprüft (vorher 15 s), Kick alle 10 s, YouTube jede Minute (vorher alle 5 Minuten)' },
+      { type: 'besser', text: 'Jede Plattform hat ihre eigene Prüf-Schleife – ein langsamer YouTube-Abruf hält Twitch nicht mehr auf' },
+      { type: 'neu', text: 'Social Media zeigt, ob die Sofort-Meldungen für Twitch und YouTube aktiv sind', link: 'g:alerts' },
+    ],
+  },
+  {
     version: '0.83.2',
     date: '2026-12-19',
     title: 'NVIDIA: Julia wechselt die Modelle, bis eins antwortet',

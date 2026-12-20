@@ -16,6 +16,8 @@ export * from './config/forms.js';
 export * from './config/tickets.js';
 export * from './config/team.js';
 export * from './config/alerts.js';
+export * from './config/alerts-push.js';
+export * from './config/alerts-push.js';
 export * from './config/level.js';
 export * from './config/level-roles.js';
 export * from './config/voice-access.js';
