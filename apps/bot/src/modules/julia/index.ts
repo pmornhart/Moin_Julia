@@ -68,6 +68,7 @@ import { actionPrompt, canCreateAdminRole, juliaHas, onActionButton } from './ac
 import { applySetting, canConfigure, isSensitiveSetting, onUndoButton, settingResult, settingsCatalog } from './settings.js';
 import { conversationIn, forceStopAllConversations, startConversation, stopAllConversations } from './conversation.js';
 import { speak } from './voice.js';
+import { HedgeTimeout, hedged } from './hedge.js';
 import { activeMode, canSwitchMode, modeState, factsOf, getProfile, modeList, profileView, rememberFacts, switchMode, updateProfile } from './profile.js';
 import { claudeComplete, compatComplete, JuliaError, ollamaComplete, type ChatMessage, type Completion, type SystemPrompt } from './providers.js';
 
@@ -79,6 +80,12 @@ import { claudeComplete, compatComplete, JuliaError, ollamaComplete, type ChatMe
 
 /** Modelle, die gerade zu lange gebraucht haben (Anbieter:Modell → bis wann überspringen) */
 const slowModels = new Map<string, number>();
+/** Ausweich-Modelle: einzeln höchstens 25 s, nach 8 s ohne Antwort das nächste dazu, insgesamt höchstens 45 s */
+const COMPAT_MODEL_TIMEOUT_MS = 25_000;
+const COMPAT_HEDGE_MS = 8_000;
+const COMPAT_DEADLINE_MS = 45_000;
+/** Länger wartet niemand auf Julia – danach Hinweis statt einer Antwort Minuten später */
+const ANSWER_DEADLINE_MS = 100_000;
 /** Zuletzt funktionierendes Modell je Anbieter und Server – wird zuerst versucht (0.83.2) */
 const lastGoodModel = new Map<string, string>();
 
@@ -173,24 +180,33 @@ async function complete(
     // Zu langsames/unbekanntes Modell → schnelle Ausweich-Modelle (0.80.1); „zu langsam“ merkt sich Julia 30 Minuten
     const goodKey = `${provider}:${guildId}`;
     const chain = compatModelChain(provider, aiModel, (m) => (slowModels.get(`${provider}:${m}`) ?? 0) > Date.now(), 6, lastGoodModel.get(goodKey));
-    let lastError: unknown;
-    for (const [i, model] of chain.entries()) {
-      try {
-        const result = await compatComplete({ baseUrl, apiKey: apiKey ?? '', model, label: COMPAT_PROVIDERS[provider].label, system, messages, timeoutMs: chain.length > 1 ? (i === 0 ? 30_000 : 20_000) : 90_000 });
-        lastGoodModel.set(goodKey, model);
-        if (model !== aiModel) bot.logger.warn({ guildId, model, wanted: aiModel }, 'Julia: gewähltes Modell ging nicht – Ausweich-Modell genutzt');
-        return { result, cost: 0 };
-      } catch (error) {
-        lastError = error;
-        // Nächstes Modell bei: zu langsam, unbekannt/leer, Limit (429) oder Server-Fehler – nicht bei falschem Schlüssel (0.83.2)
-        if (!(error instanceof JuliaError) || !['timeout', 'model', 'rate', 'other'].includes(error.kind)) throw error;
-        bot.logger.warn({ guildId, model, err: error.message }, 'Julia: Modell fehlgeschlagen – nächstes versuchen');
-        // Kaputte/zu langsame Modelle eine Weile überspringen
-        slowModels.set(`${provider}:${model}`, Date.now() + (error.kind === 'timeout' ? 30 : 10) * 60_000);
-        if (lastGoodModel.get(goodKey) === model) lastGoodModel.delete(goodKey);
-      }
+    // Schnellste Antwort gewinnt (0.84.2): nach 8 s ohne Antwort läuft das nächste Modell parallel los,
+    // nach spätestens 45 s ist Schluss – keine Antwort, die Minuten später noch auftaucht
+    try {
+      const { value: result, item: model } = await hedged(
+        chain,
+        (model) => compatComplete({ baseUrl, apiKey: apiKey ?? '', model, label: COMPAT_PROVIDERS[provider].label, system, messages, timeoutMs: chain.length > 1 ? COMPAT_MODEL_TIMEOUT_MS : 90_000 }),
+        {
+          hedgeMs: chain.length > 1 ? COMPAT_HEDGE_MS : 90_000,
+          deadlineMs: chain.length > 1 ? COMPAT_DEADLINE_MS : 95_000,
+          onError: (model, error) => {
+            // Nächstes Modell bei: zu langsam, unbekannt/leer, Limit (429) oder Server-Fehler – nicht bei falschem Schlüssel (0.83.2)
+            if (!(error instanceof JuliaError) || !['timeout', 'model', 'rate', 'other'].includes(error.kind)) return false;
+            bot.logger.warn({ guildId, model, err: error.message }, 'Julia: Modell fehlgeschlagen – nächstes versuchen');
+            // Kaputte/zu langsame Modelle eine Weile überspringen
+            slowModels.set(`${provider}:${model}`, Date.now() + (error.kind === 'timeout' ? 30 : 10) * 60_000);
+            if (lastGoodModel.get(goodKey) === model) lastGoodModel.delete(goodKey);
+            return true;
+          },
+        },
+      );
+      lastGoodModel.set(goodKey, model);
+      if (model !== aiModel) bot.logger.warn({ guildId, model, wanted: aiModel }, 'Julia: gewähltes Modell ging nicht – Ausweich-Modell genutzt');
+      return { result, cost: 0 };
+    } catch (error) {
+      if (error instanceof HedgeTimeout) throw new JuliaError('timeout', `${COMPAT_PROVIDERS[provider].label}: kein Modell hat rechtzeitig geantwortet – gleich nochmal versuchen.`);
+      throw error;
     }
-    throw lastError;
   }
   // Claude: eigener Schlüssel des Servers vor dem der Instanz
   const apiKey = own?.anthropicApiKey ?? s.anthropicApiKey;
@@ -543,16 +559,30 @@ async function onMessage(bot: BotContext, message: Message): Promise<void> {
     if (!royalRuler(parseRoyal(s?.juliaRoyal), member.id, s?.instanceOwnerId ?? null)) return;
   }
 
-  const typing = message.channel.sendTyping().catch(() => undefined);
-  const outcome = await askJulia(bot, {
-    guild: message.guild,
-    member,
-    channel: { ids, nsfw: isNsfw(message.channel) },
-    history: await channelHistory(bot, message, config.contextMessages, ownText, historySince(await modeState(bot, config, message.guildId, ids), config)),
-    quietWhenLimited: inChat && !mentioned,
-    targets: targets.map((u) => ({ id: u.id, name: message.guild.members.cache.get(u.id)?.displayName ?? u.globalName ?? u.username })),
-  });
-  await typing;
+  // „Julia schreibt …“ hält bei Discord nur ~10 s – solange sie nachdenkt, alle 8 s auffrischen (0.84.2)
+  const typeOnce = () => void message.channel.sendTyping().catch(() => undefined);
+  typeOnce();
+  const typingTimer = setInterval(typeOnce, 8_000);
+  let outcome: Awaited<ReturnType<typeof askJulia>>;
+  try {
+    outcome = await withDeadline(
+      askJulia(bot, {
+        guild: message.guild,
+        member,
+        channel: { ids, nsfw: isNsfw(message.channel) },
+        history: await channelHistory(bot, message, config.contextMessages, ownText, historySince(await modeState(bot, config, message.guildId, ids), config)),
+        quietWhenLimited: inChat && !mentioned,
+        targets: targets.map((u) => ({ id: u.id, name: message.guild.members.cache.get(u.id)?.displayName ?? u.globalName ?? u.username })),
+      }),
+      ANSWER_DEADLINE_MS,
+    );
+  } catch (error) {
+    if (!(error instanceof HedgeTimeout)) throw error;
+    bot.logger.warn({ guildId: message.guildId }, 'Julia: Antwort dauerte zu lange – abgebrochen');
+    outcome = { kind: 'notice', key: 'julia.tooSlow' };
+  } finally {
+    clearInterval(typingTimer);
+  }
   if (outcome.kind === 'silent') return;
   await send(message, outcome.kind === 'reply' ? outcome.parts : [t(locale, outcome.key, outcome.vars)]);
   if (outcome.offerFlirty && message.channel.isSendable()) await message.channel.send(flirtyConsentPrompt(member.id, locale)).catch(() => undefined);
@@ -584,6 +614,15 @@ export async function handleInsult(bot: BotContext, message: Message<true>, conf
     const notice = await message.channel.send({ content: t(locale, 'julia.insult.notice', { user: `<@${message.author.id}>` }), allowedMentions: { users: [message.author.id] } }).catch(() => null);
     if (notice) setTimeout(() => void notice.delete().catch(() => undefined), 10_000).unref?.();
   }
+}
+
+/** Höchstens `ms` warten – eine spätere Antwort wird verworfen statt Minuten später gepostet */
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new HedgeTimeout(ms)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /** Begrüßung des Modus (beim Umschalten) – leer = keine */

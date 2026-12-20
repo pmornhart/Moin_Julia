@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.84.2',
+    date: '2026-12-20',
+    title: 'Julia antwortet schneller und zuverlässiger',
+    changes: [
+      { type: 'fix', text: '„Julia schreibt …“ bricht nicht mehr nach 10 Sekunden ab – die Anzeige bleibt, solange Julia nachdenkt' },
+      { type: 'besser', text: 'Schnellste Antwort gewinnt: Antwortet ein Modell nach 8 Sekunden noch nicht, fragt Julia parallel das nächste (NVIDIA, Gemini & Co.)' },
+      { type: 'fix', text: 'Keine Antworten mehr, die Minuten später auftauchen: nach spätestens 45 s (insgesamt 100 s) kommt ein kurzer Hinweis „bitte nochmal fragen“' },
+    ],
+  },
+  {
     version: '0.84.1',
     date: '2026-12-20',
     title: 'Level: Voice- und Chat-Level-Rollen direkt sichtbar',
