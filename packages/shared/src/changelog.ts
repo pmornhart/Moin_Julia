@@ -32,6 +32,15 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.84.1',
+    date: '2026-12-20',
+    title: 'Level: Voice- und Chat-Level-Rollen direkt sichtbar',
+    changes: [
+      { type: 'besser', text: 'Unter Level → Belohnungen stehen jetzt drei Knöpfe: ⭐ Gesamt-, 💬 Chat- und 🎙️ Voice-Level-Rollen erstellen (vorher versteckt hinter „Rollen erstellen …“)', link: 'g:level/belohnungen' },
+      { type: 'neu', text: 'Auf der Bestenliste gibt es Abkürzungen „🪄 Level-Rollen per Knopf: Gesamt-, Chat-, Voice-Rollen“', link: 'g:level' },
+    ],
+  },
+  {
     version: '0.84.0',
     date: '2026-12-20',
     title: 'Social Media: Meldungen kommen schneller',

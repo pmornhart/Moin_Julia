@@ -41,6 +41,14 @@ export default async function LevelPage({ params, searchParams }: { params: Prom
     <>
       <ModuleHeader guildId={guildId} meta={row.meta} enabled={row.enabled} canEdit={canEdit} />
       <ModuleTabs active="board" tabs={levelTabs(guildId)} />
+      {canEdit && (
+        <div className="card mb-5 flex flex-wrap items-center gap-2 p-4 text-sm" data-testid="level-roles-shortcuts">
+          <span className="mr-1 font-semibold">🪄 Level-Rollen per Knopf:</span>
+          <Link href={`/g/${guildId}/level/belohnungen?rollen=total`} className="btn-ghost">⭐ Gesamt-Rollen</Link>
+          <Link href={`/g/${guildId}/level/belohnungen?rollen=text`} className="btn-ghost">💬 Chat-Rollen</Link>
+          <Link href={`/g/${guildId}/level/belohnungen?rollen=voice`} className="btn-ghost">🎙️ Voice-Rollen</Link>
+        </div>
+      )}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="card p-4">
           <p className="text-xs text-fog-500">Mitglieder mit XP</p>

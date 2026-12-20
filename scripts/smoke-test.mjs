@@ -578,10 +578,10 @@ check(true, 'XP eines Mitglieds setzen (100 XP = Level 1)');
 
 // 0.81.0: Bestenliste Gesamt / Chat / Voice
 await page.goto(`${overview}/level`);
-await page.getByRole('link', { name: '🎙️ Voice' }).click();
+await page.getByRole('link', { name: '🎙️ Voice', exact: true }).click();
 await page.waitForURL(/art=voice/);
 check((await page.locator('ol[aria-label="Bestenliste"] > li').first().innerText()).includes('Voice-Level'), 'Bestenliste: Voice-Level eigene Liste');
-await page.getByRole('link', { name: '💬 Chat' }).click();
+await page.getByRole('link', { name: '💬 Chat', exact: true }).click();
 await page.waitForURL(/art=text/);
 check((await page.locator('ol[aria-label="Bestenliste"] > li').first().innerText()).includes('Chat-Level'), 'Bestenliste: Chat-Level eigene Liste');
 
@@ -608,7 +608,7 @@ await page.getByText(/Gespeichert/).waitFor();
 // 0.80.0: Level-Rollen automatisch erstellen
 await page.reload();
 const rewardsBase = await page.getByLabel(/^Level für Belohnung/).count();
-await page.getByRole('button', { name: 'Rollen erstellen …' }).click();
+await page.getByRole('button', { name: '⭐ Gesamt-Level-Rollen erstellen' }).click();
 await page.getByLabel('Level für die Rollen').fill('77, 88');
 await page.getByLabel('Name der Level-Rollen').fill('Stufe {level}');
 check((await page.getByRole('list', { name: 'Vorschau' }).innerText()).includes('Stufe 88'), 'Level-Rollen: Vorschau zeigt die Namen');
@@ -623,9 +623,10 @@ await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Belohnung entfernen' }).last().click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
-await page.reload();
-await page.getByRole('button', { name: 'Rollen erstellen …' }).click();
-await page.getByText('🎙️ Voice', { exact: true }).click();
+// 0.84.1: Voice direkt sichtbar – auch als Abkürzung auf der Bestenliste
+await page.goto(`${overview}/level`);
+await page.getByTestId('level-roles-shortcuts').getByRole('link', { name: '🎙️ Voice-Rollen' }).click();
+await page.waitForURL(/rollen=voice/);
 check((await page.getByLabel('Name der Level-Rollen').inputValue()) === 'Voice-Level {level}', 'Level-Rollen: Voice wählt passenden Namen');
 await page.getByLabel('Level für die Rollen').fill('3');
 await page.getByRole('button', { name: '1 Rolle(n) erstellen' }).click();

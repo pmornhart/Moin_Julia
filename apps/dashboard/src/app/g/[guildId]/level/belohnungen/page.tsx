@@ -1,4 +1,4 @@
-import { parseLevelConfig } from '@moin/shared';
+import { parseLevelConfig, LEVEL_TRACKS, type LevelTrack } from '@moin/shared';
 import { LevelRewardsEditor } from '@/components/LevelRewardsEditor';
 import { LevelRolesWizard } from '@/components/LevelRolesWizard';
 import { createLevelRoles } from '../actions';
@@ -12,9 +12,10 @@ import { levelTabs } from '@/lib/tabs';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Level & XP – Belohnungen' };
 
-export default async function LevelRewardsPage({ params, searchParams }: { params: Promise<{ guildId: string }>; searchParams: Promise<{ neu?: string }> }) {
+export default async function LevelRewardsPage({ params, searchParams }: { params: Promise<{ guildId: string }>; searchParams: Promise<{ neu?: string; rollen?: string }> }) {
   const { guildId } = await params;
-  const { neu } = await searchParams;
+  const { neu, rollen } = await searchParams;
+  const initialTrack = (LEVEL_TRACKS as readonly string[]).includes(rollen ?? '') ? (rollen as LevelTrack) : undefined;
   const { canEdit } = await requireGuildAccess(guildId);
   const row = await getModuleRow(guildId, 'level');
   const config = parseLevelConfig(row.config);
@@ -31,7 +32,7 @@ export default async function LevelRewardsPage({ params, searchParams }: { param
       <ModuleTabs active="rewards" tabs={levelTabs(guildId)} />
       {loadError && <p className="mb-6 rounded-xl border border-danger-500/40 bg-danger-500/10 px-4 py-3 text-sm">Rollen konnten nicht geladen werden. Speichern ist gesperrt, damit nichts Gespeichertes verloren geht.</p>}
       <p className="mb-4 max-w-2xl text-sm text-fog-300">Tipp: Die Rolle von Moin_Julia muss in den Server-Einstellungen über den Belohnungsrollen stehen, sonst darf der Bot sie nicht vergeben.</p>
-      <LevelRolesWizard canEdit={canEdit && !loadError} run={createLevelRoles.bind(null, guildId)} />
+      <LevelRolesWizard canEdit={canEdit && !loadError} initialTrack={initialTrack} run={createLevelRoles.bind(null, guildId)} />
       <LevelRewardsEditor
         // Neu aufbauen nur nach „Level-Rollen automatisch erstellen“ (?neu=…) – nicht nach normalem Speichern,
         // sonst verschwindet die Meldung „Gespeichert“ (0.83.2)
