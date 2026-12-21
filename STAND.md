@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.85.1** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.85.2** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
 - Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.85.1): Unit 619 (shared 271, bot 341, db 7), Klick 301/301.
+- Tests laut letztem Stand (0.85.2): Unit 619 (shared 271, bot 341, db 7), Klick 301/301.
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-21: 0.85.2 Pakete aktualisiert (Issues #1, #14): discord.js 14.28.1, Next.js 16.5.3, Claude-SDK 1.23, TypeScript 7.1 u. a.
 - 2026-12-20: 0.85.1 Level-Kanäle per Knopf (pro Level Text-Chat + Sprachkanal, nur ab dem Level sichtbar), Level-Rollen wieder schlicht „Level N“ – Rückmeldung Philip
 - 2026-12-20: 0.85.0 Logging genauer auswählen (einzelne Ereignisse, Rollen/Mitglieder ausnehmen) – Wunsch Philip
 - 2026-12-20: 0.84.2 Julia: Tipp-Anzeige bleibt, schnellste Modell-Antwort gewinnt (parallel nach 8 s), harte Obergrenze statt Antwort 10 Min. später – Fehler Philip

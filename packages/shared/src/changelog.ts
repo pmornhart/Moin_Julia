@@ -32,6 +32,14 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.85.2',
+    date: '2026-12-21',
+    title: 'Pakete aktualisiert',
+    changes: [
+      { type: 'besser', text: 'Pakete aktualisiert (u. a. discord.js 14.28.1, Next.js 16.5.3, Claude-SDK 1.23, TypeScript 7.1). opusscript bleibt auf 0.0.8, weil prism-media es noch verlangt.' },
+    ],
+  },
+  {
     version: '0.85.1',
     date: '2026-12-20',
     title: 'Level-Kanäle statt Chat-/Voice-Rollen',
