@@ -77,6 +77,9 @@ export async function saveJuliaSettings(guildId: string, form: FormData): Promis
           excludedChannelIds: formIds(form, 'serverKnowledge.excludedChannelIds'),
         }
       : current.serverKnowledge,
+    modSettings: form.has('modSettings.present')
+      ? { enabled: formBool(form, 'modSettings.enabled'), modules: form.getAll('modSettings.modules').map(String).filter((m) => /^[a-z]{2,40}$/.test(m)) }
+      : current.modSettings,
     insultGuard: form.has('insultGuard.present')
       ? {
           enabled: formBool(form, 'insultGuard.enabled'),

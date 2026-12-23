@@ -3,7 +3,7 @@ import { isRestrictedSettingField } from './instance-fields.js';
 
 /**
  * Julia kennt das Dashboard (Wunsch Philip, 13.10.): Sie weiß, wo was eingestellt wird (mit Link),
- * und ändert auf Bitte selbst Einstellungen – nur für Server-Owner, Admins (Administrator) und den Instanz-Admin.
+ * und ändert auf Bitte selbst Einstellungen – Server-Owner, Admins und Instanz-Admin überall, Mods (seit 0.87.0) in den freigegebenen Bereichen.
  * Heikle Bereiche (Schutz, Moderation, Owner) nur mit Bestätigungs-Knopf, alles andere sofort mit „Rückgängig“.
  */
 
@@ -19,9 +19,27 @@ export const DASHBOARD_EXTRA_PAGES: { path: string; name: string; what: string }
 /** Diese Bereiche ändert Julia nur nach Klick auf den Bestätigungs-Knopf */
 export const SENSITIVE_MODULES: readonly string[] = ['schutz', 'moderation', 'owner', 'kern'];
 
+/** Diese Bereiche gibt es für Mods nie (Owner-Bereich, Grundeinstellungen) */
+export const NEVER_FOR_MODS: readonly string[] = ['owner', 'kern', 'allgemein'];
+
+/**
+ * Welche Module darf diese Person Julia ändern lassen? (0.87.0, Wunsch Philip: „Julia stellt auch für Mods ein“)
+ * 'all' = Owner/Admins/Instanz-Admin, Liste = Mods (vom Owner im Dashboard gewählt), null = gar nicht.
+ */
+export function settingsAccess(rank: 'owner' | 'admin' | 'mod' | 'mitglied', mods: { enabled: boolean; modules: readonly string[] }): 'all' | string[] | null {
+  if (rank === 'owner' || rank === 'admin') return 'all';
+  if (rank !== 'mod' || !mods.enabled) return null;
+  const list = [...new Set(mods.modules)].filter((m) => !NEVER_FOR_MODS.includes(m));
+  return list.length ? list : null;
+}
+
+export function accessIncludes(access: 'all' | readonly string[] | null, moduleId: string): boolean {
+  return access === 'all' || (!!access && access.includes(moduleId));
+}
+
 /** Fragt die Nachricht nach Einstellungen/dem Dashboard? (nur dann kommt der Wegweiser in den Prompt) */
 export function wantsDashboardHelp(text: string): boolean {
-  return /(?<![\p{L}])(dashboard|einstell\p{L}*|stell\p{L}* \p{L}+ (an|aus|ein|um)|wo (kann|stell|find|änder)\p{L}*|änder\p{L}*|aktivier\p{L}*|deaktivier\p{L}*|einschalt\p{L}*|ausschalt\p{L}*|schalt\p{L}*|modul\p{L}*|lautstärke|setting\p{L}*)(?![\p{L}])/iu.test(text);
+  return /(?<![\p{L}])(dashboard|einstell\p{L}*|setz\p{L}*|trag\p{L}*|füg\p{L}*|hinzufüg\p{L}*|entfern\p{L}*|erhöh\p{L}*|verringer\p{L}*|kanal (für|als)|rolle (für|als)|stell\p{L}* \p{L}+ (an|aus|ein|um)|wo (kann|stell|find|änder)\p{L}*|änder\p{L}*|aktivier\p{L}*|deaktivier\p{L}*|einschalt\p{L}*|ausschalt\p{L}*|schalt\p{L}*|modul\p{L}*|lautstärke|setting\p{L}*)(?![\p{L}])/iu.test(text);
 }
 
 /** Link-Basis zur Server-Seite im Dashboard */
@@ -45,19 +63,55 @@ export function dashboardGuide(base: string | null | undefined, guildId: string)
   ].join('\n');
 }
 
-export type SettingValueType = 'boolean' | 'number' | 'string';
+export type SettingValueType = 'boolean' | 'number' | 'string' | 'channel' | 'role' | 'channels' | 'roles';
 
-/** Einfache Einstellungen eines Moduls (oberste Ebene: an/aus, Zahlen, kurze Texte) */
+const isIdList = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** Welcher Typ hat ein Feld? Kanal-/Rollen-Felder erkennt Julia am Namen (…ChannelId, …RoleIds) – 0.87.0 */
+function fieldType(key: string, v: unknown): SettingValueType | null {
+  if (/(channel|category)ids$/i.test(key) && isIdList(v)) return 'channels';
+  if (/roleids$/i.test(key) && isIdList(v)) return 'roles';
+  if (/(channelid|categoryid)$/i.test(key) && typeof v === 'string') return 'channel';
+  if (/roleid$/i.test(key) && typeof v === 'string') return 'role';
+  if (typeof v === 'boolean' || typeof v === 'number') return typeof v as SettingValueType;
+  if (typeof v === 'string' && v.length <= 200) return 'string';
+  return null;
+}
+
+/** Einfache Einstellungen eines Moduls (oberste Ebene: an/aus, Zahlen, kurze Texte, Kanäle, Rollen) */
 export function settingFields(config: unknown, moduleId = ''): { key: string; type: SettingValueType }[] {
   if (!config || typeof config !== 'object') return [];
   return Object.entries(config as Record<string, unknown>)
     .filter(([key]) => !isRestrictedSettingField(moduleId, key))
-    .filter(([, v]) => typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && v.length <= 200))
-    .map(([key, v]) => ({ key, type: typeof v as SettingValueType }));
+    .flatMap(([key, v]) => {
+      const type = fieldType(key, v);
+      return type ? [{ key, type }] : [];
+    });
 }
 
-/** Text → Wert passend zum Typ (null = passt nicht) */
-export function coerceSetting(type: SettingValueType, raw: string): boolean | number | string | null {
+/** Verweis auf Kanal/Rolle aus Julias Wert: <#id>, <@&id>, reine ID, „#name“ oder Name; „aus“/„keiner“ = leeren */
+export type IdRef = { id: string } | { name: string } | { clear: true };
+export function parseIdRef(raw: string): IdRef | null {
+  const v = raw.trim();
+  if (/^(aus|keine[nrs]?|leer|-|none|null|entfernen)$/i.test(v)) return { clear: true };
+  const id = v.match(/^<(?:#|@&)(\d{17,20})>$/)?.[1] ?? v.match(/^(\d{17,20})$/)?.[1];
+  if (id) return { id };
+  const name = v.replace(/^[#@]/, '').trim();
+  return name ? { name: name.slice(0, 100) } : null;
+}
+
+/** Listen-Änderung: „+ #a“ dazu, „- #a“ weg, sonst ersetzen (mehrere mit Komma) */
+export function parseIdListChange(raw: string): { op: 'add' | 'remove' | 'set'; refs: IdRef[] } | null {
+  const v = raw.trim();
+  const op = v.startsWith('+') ? 'add' : v.startsWith('-') && v.length > 1 ? 'remove' : 'set';
+  const body = op === 'set' ? v : v.slice(1);
+  if (op === 'set' && /^(aus|keine[nrs]?|leer|none)$/i.test(body.trim())) return { op, refs: [] };
+  const refs = body.split(/[,;\s]+(?=<|#|@|\d{17})|,|;/).map((x) => parseIdRef(x)).filter((r): r is IdRef => !!r && !('clear' in r));
+  return refs.length ? { op, refs } : null;
+}
+
+/** Text → Wert passend zum Typ (null = passt nicht). Kanäle/Rollen löst der Bot selbst auf (parseIdRef). */
+export function coerceSetting(type: 'boolean' | 'number' | 'string', raw: string): boolean | number | string | null {
   const v = raw.trim();
   if (type === 'boolean') {
     if (/^(an|ein|ja|true|on|aktiv)$/i.test(v)) return true;
@@ -72,15 +126,19 @@ export function coerceSetting(type: SettingValueType, raw: string): boolean | nu
 }
 
 /** Werkzeug-Anleitung für den Prompt (nur für Owner/Admins/Instanz-Admin) */
-export function settingsToolPrompt(catalog: { moduleId: string; enabled: boolean; fields: { key: string; type: SettingValueType }[] }[]): string {
+const TYPE_HINT: Record<SettingValueType, string> = { boolean: 'an/aus', number: 'Zahl', string: 'Text', channel: 'Kanal', role: 'Rolle', channels: 'Kanäle', roles: 'Rollen' };
+
+export function settingsToolPrompt(catalog: { moduleId: string; enabled: boolean; fields: { key: string; type: SettingValueType }[] }[], asMod = false): string {
   const mods = catalog
-    .map((c) => `  • ${c.moduleId} (${c.enabled ? 'an' : 'aus'})${c.fields.length ? `: ${c.fields.map((f) => `${f.key}=${f.type === 'boolean' ? 'an/aus' : f.type === 'number' ? 'Zahl' : 'Text'}`).join(', ')}` : ''}`)
+    .map((c) => `  • ${c.moduleId} (${c.enabled ? 'an' : 'aus'})${c.fields.length ? `: ${c.fields.map((f) => `${f.key}=${TYPE_HINT[f.type]}`).join(', ')}` : ''}`)
     .join('\n');
   return [
     '- Diese Person darf Einstellungen ändern lassen. Nur wenn sie ausdrücklich darum bittet, hänge am Ende eine Markierung an (Modul-ID und Feldname genau wie unten):',
     '  • Modul an/aus: [[aktion: einstellung | modul | an]] oder [[aktion: einstellung | modul | aus]]',
     '  • Feld ändern: [[aktion: einstellung | modul | feld | wert]]',
-    '  Schutz, Moderation und Owner-Bereich ändert erst ein Bestätigungs-Knopf; alles andere sofort (mit „Rückgängig“). Kompliziertes (Listen, Kanäle, Texte mit Platzhaltern) lieber per Link aufs Dashboard.',
+    '  Kanal/Rolle als Wert: so wie in der Nachricht (<#id>, <@&id>) oder der Name; „aus“ leert das Feld. Listen (Kanäle/Rollen): „+ #kanal“ fügt hinzu, „- #kanal“ entfernt, sonst wird die Liste ersetzt.',
+    '  Mehrere Änderungen = mehrere Markierungen. Schutz, Moderation und Owner-Bereich ändert erst ein Bestätigungs-Knopf; alles andere sofort (mit „Rückgängig“). Lange Texte mit Platzhaltern, Embeds und Panels lieber per Link aufs Dashboard.',
+    ...(asMod ? ['  Diese Person ist Mod: Sie darf nur die Bereiche unten ändern lassen. Fragt sie nach anderen, sag freundlich, dass das nur Owner/Admins dürfen.'] : []),
     '  Module und Felder:',
     mods,
   ].join('\n');

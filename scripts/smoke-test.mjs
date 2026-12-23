@@ -830,6 +830,17 @@ await page.getByTestId('flirty-setup').getByRole('button', { name: /Flirt-Ton (k
 await page.waitForURL(/flirty=/);
 check(await page.getByTestId('flirty-setup').getByText(/^Fertig:.*Ich bin 18\+/).waitFor().then(() => true, () => false), 'Julia: Flirt-Ton per Knopf eingerichtet (Rolle, Kanal, Panel)');
 check(await page.getByRole('switch', { name: 'Flirt-Ton erlauben' }).isChecked(), 'Julia: Flirt-Ton danach eingeschaltet');
+// 0.87.0: Julia für Mods
+const modSwitch = page.getByRole('switch', { name: 'Mods dürfen Julia Einstellungen ändern lassen' });
+check(await modSwitch.isChecked(), 'Julia für Mods: standardmäßig an');
+await modSwitch.click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
+await page.reload();
+check(!(await page.getByRole('switch', { name: 'Mods dürfen Julia Einstellungen ändern lassen' }).isChecked()), 'Julia für Mods: lässt sich ausschalten und bleibt gespeichert');
+await page.getByRole('switch', { name: 'Mods dürfen Julia Einstellungen ändern lassen' }).click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
 check(
   (await page.getByRole('list', { name: 'Flirt-Ton Voraussetzungen' }).getByText(/Zustimmungen: \d+/).count()) === 1,
   'Flirt-Ton: Checkliste mit Voraussetzungen und Zustimmungen sichtbar',

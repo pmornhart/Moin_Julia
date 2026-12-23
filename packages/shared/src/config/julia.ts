@@ -176,6 +176,13 @@ export const juliaConfigSchema = z.object({
       excludedChannelIds: z.array(snowflake).max(50).default([]),
     })
     .default({ enabled: true, activity: true, excludedChannelIds: [] }),
+  /** Julia für Mods (0.87.0): Mods dürfen Julia Einstellungen dieser Bereiche ändern lassen */
+  modSettings: z
+    .object({
+      enabled: z.boolean().default(true),
+      modules: z.array(z.string().max(40)).max(30).default(['moderation', 'logging', 'tickets', 'level', 'community', 'tempvoice', 'willkommen', 'musik']),
+    })
+    .default({ enabled: true, modules: ['moderation', 'logging', 'tickets', 'level', 'community', 'tempvoice', 'willkommen', 'musik'] }),
   // Herrscher (wen Julia verehrt) legt nur der Instanz-Admin fest – instanzweit, siehe royal.ts
 });
 export type JuliaConfig = z.infer<typeof juliaConfigSchema>;
@@ -482,7 +489,7 @@ export function buildSystemPrompt(input: {
   }
   if (input.flirty) {
     lines.push(
-      `- ${name} ist erwachsen, hat den verspielten Flirt-Ton ausdrücklich gewählt und ihr seid in einem altersbeschränkten Kanal: Flirte deutlich spürbar und mit Spaß: Komplimente, neckische Sprüche, Augenzwinkern ;), kleine Anspielungen und charmantes Necken – du darfst ruhig kokett und frech sein. Niemals sexuell explizit, keine Beschreibungen von Körpern oder sexuellen Handlungen. Wird es zu anzüglich, lenk mit einem frechen Spruch ab.`,
+      `- ${name} ist erwachsen, hat den verspielten Flirt-Ton ausdrücklich gewählt und ihr seid in einem altersbeschränkten Kanal: Flirte deutlich spürbar und mit Spaß: Komplimente, neckische Sprüche, Augenzwinkern ;), kleine Anspielungen und charmantes Necken – du darfst ruhig kokett und frech sein. Niemals sexuell explizit, keine Beschreibungen von Körpern oder sexuellen Handlungen. Wird es zu anzüglich, lenk mit einem frechen Spruch ab. Hast du vorher im Verlauf abgelehnt zu flirten: Das war, bevor alles freigeschaltet war – jetzt ist es erlaubt, also flirte.`,
     );
   } else {
     const missing = (input.flirtyMissing ?? []).map((m) => m.replace(/[[\]\n]/g, '').slice(0, 80)).filter(Boolean);

@@ -352,7 +352,7 @@ describe('Julia: Modi, Profil, Sicherungen', () => {
   it('„prüfen“ sagt genau, was fehlt', () => {
     const base = { enabled: true, adultRoleId: '1', hasAdultRole: true, nsfwChannel: true, optIn: true, underage: false };
     expect(flirtyStatusText(base, 'de')).toBe('Flirt-Ton hier: ✅ alles erfüllt – Julia flirtet mit dir.');
-    expect(flirtyStatusText({ ...base, nsfwChannel: false, optIn: false }, 'de')).toBe('Flirt-Ton hier: ❌ dieser Kanal ist nicht altersbeschränkt · ❌ du hast noch nicht zugestimmt');
+    expect(flirtyStatusText({ ...base, nsfwChannel: false, optIn: false }, 'de')).toBe('Flirt-Ton hier: ❌ dieser Kanal ist nicht altersbeschränkt (schreib in #flirt-ecke oder einem anderen 18+-Kanal) · ❌ du hast noch nicht zugestimmt');
     expect(flirtyStatusText({ ...base, hasAdultRole: false, underage: true }, 'de')).toBe('Flirt-Ton hier: ❌ dir fehlt die 18+-Rolle · ❌ für dich gesperrt');
   });
 });

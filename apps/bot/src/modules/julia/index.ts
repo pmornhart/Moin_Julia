@@ -13,6 +13,7 @@ import {
   dashboardGuide,
   settingsToolPrompt,
   wantsDashboardHelp,
+  accessIncludes,
   compatBaseUrl,
   COMPAT_PROVIDERS,
   compatModelChain,
@@ -65,7 +66,7 @@ import type { BotContext, BotModule, CommandContext, SlashCommand } from '../../
 import { recordHeal } from '../../core/self-heal.js';
 import { ensureVoiceAccess, isVoiceAccessChannel } from '../../core/voice-access.js';
 import { actionPrompt, canCreateAdminRole, juliaHas, onActionButton } from './actions.js';
-import { applySetting, canConfigure, isSensitiveSetting, onUndoButton, settingResult, settingsCatalog } from './settings.js';
+import { applySetting, isSensitiveSetting, onUndoButton, settingResult, settingsAccessFor, settingsCatalog } from './settings.js';
 import { conversationIn, forceStopAllConversations, startConversation, stopAllConversations } from './conversation.js';
 import { speak } from './voice.js';
 import { HedgeTimeout, hedged } from './hedge.js';
@@ -416,7 +417,13 @@ export async function askJulia(
   const askGap = WANTS_FLIRT.test(ownText) ? ASK_AGAIN_WANTED_MS : ASK_AGAIN_MS;
   const offerFlirty = style.flirty !== 'aus' && shouldOfferFlirtyConsent(flirtyCtx) && Date.now() - (flirtyAsked.get(askKey) ?? 0) > askGap;
   // Was fehlt noch? Julia erklärt das (statt nach dem Alter zu fragen) – „noch nicht zugestimmt“ übernimmt der Knopf
-  const flirtyMissing = flirty || style.flirty === 'aus' || !config.flirty.enabled ? [] : flirtyBlockers(flirtyCtx).filter((b) => b !== 'disabled').map((b) => (b === 'noConsent' ? (offerFlirty ? 'noch nicht zugestimmt – der Knopf dafür kommt gleich unter deiner Antwort' : 'noch nicht zugestimmt – das geht mit /julia flirty an') : t(locale, `julia.flirty.b.${b}` as TranslationKey)));
+  // Auch wenn der Modus Flirten abschaltet, sagt Julia das (0.87.0 – vorher hieß es nur „kein Flirten“, Fehler Philip)
+  const flirtyMissing = flirty
+    ? []
+    : [
+        ...flirtyBlockers(flirtyCtx).map((b) => (b === 'noConsent' ? (offerFlirty ? 'noch nicht zugestimmt – der Knopf dafür kommt gleich unter deiner Antwort' : 'noch nicht zugestimmt – das geht mit /julia flirty an') : t(locale, `julia.flirty.b.${b}` as TranslationKey))),
+        ...(style.flirty === 'aus' ? [`im aktuellen Modus${mode ? ` „${mode.name}“` : ''} ist Flirten ausgeschaltet (Dashboard → Julia → Modi bzw. Standard-Stil)`] : []),
+      ];
   if (offerFlirty) {
     flirtyAsked.set(askKey, Date.now());
     if (flirtyAsked.size > 5000) for (const [k, at] of flirtyAsked) if (Date.now() - at > ASK_AGAIN_MS) flirtyAsked.delete(k);
@@ -425,8 +432,10 @@ export async function askJulia(
   const tools = toolsFor(config.tools, juliaHas(input.member, instanceOwnerId));
   const canAdmin = canCreateAdminRole(input.guild, input.member.id, instanceOwnerId);
   // Julia kennt das Dashboard: Wegweiser bei Fragen nach Einstellungen; ändern dürfen Owner/Admins/Instanz-Admin
-  const canConf = canConfigure(input.guild, input.member, instanceOwnerId);
-  const dashboard = wantsDashboardHelp(ownText) ? [dashboardGuide(settings?.dashboardUrl, input.guild.id), ...(canConf ? [settingsToolPrompt(await settingsCatalog(bot, input.guild.id))] : [])] : [];
+  // seit 0.87.0 auch Mods – nur in den Bereichen, die der Owner im Dashboard freigegeben hat
+  const access = settingsAccessFor(input.guild, input.member, instanceOwnerId, config);
+  const canConf = access !== null;
+  const dashboard = wantsDashboardHelp(ownText) ? [dashboardGuide(settings?.dashboardUrl, input.guild.id), ...(access ? [settingsToolPrompt(await settingsCatalog(bot, input.guild.id, access), access !== 'all')] : [])] : [];
   const targets = input.targets ?? [];
   const server = await gatherServerContext(bot, input.guild, input.member, input.channel.ids, config, instanceOwnerId);
   const system = buildSystemPrompt({
@@ -459,7 +468,7 @@ export async function askJulia(
     const text = extracted.text;
     const targetIds = targets.map((x) => x.id);
     const toolOffered = canConf && dashboard.length > 1;
-    const allowed = extracted.actions.filter((a) => actionAllowed(a, tools, targetIds, { canAdmin, canConfigure: toolOffered }));
+    const allowed = extracted.actions.filter((a) => actionAllowed(a, tools, targetIds, { canAdmin, canConfigure: toolOffered }) && (a.kind !== 'einstellung' || accessIncludes(access, a.moduleId)));
     // Heikle Einstellungen und alle anderen Aktionen: Bestätigungs-Knopf; normale Einstellungen: sofort (mit Rückgängig)
     const settingsNow = allowed.filter((a): a is Extract<JuliaAction, { kind: 'einstellung' }> => a.kind === 'einstellung' && !isSensitiveSetting(a));
     const actions = allowed.filter((a) => !(a.kind === 'einstellung' && !isSensitiveSetting(a)));
@@ -955,7 +964,13 @@ const juliaCommand: SlashCommand = {
       }
       if (!member.roles.cache.has(config.flirty.adultRoleId)) return void (await ephemeral(t(locale, 'julia.flirty.needRole', { role: `<@&${config.flirty.adultRoleId}>` })));
       await updateProfile(bot, member, { flirtyOptIn: true });
-      return void (await ephemeral(t(locale, 'julia.flirty.on')));
+      // Gleich sagen, ob es hier klappt – Kanal altersbeschränkt? Modus erlaubt es? (0.87.0)
+      const here: string[] = [];
+      const ch = interaction.channel;
+      if (!ch || !isNsfw(ch)) here.push('❌ dieser Kanal ist nicht altersbeschränkt – schreib Julia in einem 18+-Kanal (z. B. #flirt-ecke) an');
+      const hereMode = await activeMode(bot, config, interaction.guildId, ch ? channelIdsOf(ch) : [interaction.channelId]);
+      if ((hereMode?.style ?? config.defaultStyle).flirty === 'aus') here.push(`❌ im Modus${hereMode ? ` „${hereMode.name}“` : ''} ist Flirten ausgeschaltet (Dashboard → Julia → Modi)`);
+      return void (await ephemeral(`${t(locale, 'julia.flirty.on')}${here.length ? `\n${here.join('\n')}` : '\n✅ Hier klappt es.'}`));
     }
 
     if (sub === 'gespraech') {

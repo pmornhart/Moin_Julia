@@ -62,10 +62,10 @@ const canSee = (ch: GuildBasedChannel | undefined, member: GuildMember) => !!ch 
 export function rankOf(member: GuildMember, instanceOwnerId: string | null): MemberRank {
   const p = member.permissions;
   const rank = memberRank({
-    isOwner: member.guild.ownerId === member.id,
-    admin: p.has(PermissionFlagsBits.Administrator),
-    manageGuild: p.has(PermissionFlagsBits.ManageGuild),
-    moderate: p.any([PermissionFlagsBits.ModerateMembers, PermissionFlagsBits.KickMembers, PermissionFlagsBits.BanMembers, PermissionFlagsBits.ManageMessages]),
+    isOwner: member.guild?.ownerId === member.id,
+    admin: p?.has(PermissionFlagsBits.Administrator) ?? false,
+    manageGuild: p?.has(PermissionFlagsBits.ManageGuild) ?? false,
+    moderate: !!p?.any?.([PermissionFlagsBits.ModerateMembers, PermissionFlagsBits.KickMembers, PermissionFlagsBits.BanMembers, PermissionFlagsBits.ManageMessages]),
   });
   return rank === 'mitglied' && instanceOwnerId === member.id ? 'admin' : rank;
 }

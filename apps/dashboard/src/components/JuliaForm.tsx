@@ -15,6 +15,8 @@ import {
   LIMIT_PERIODS,
   LIMIT_UNIT_LABELS,
   LIMIT_UNITS,
+  MODULES,
+  NEVER_FOR_MODS,
   type JuliaConfig,
 } from '@moin/shared';
 import { askJuliaTest, loadProviderModels, saveJuliaSettings } from '@/app/g/[guildId]/julia/actions';
@@ -322,6 +324,22 @@ export function JuliaForm({
               name="serverKnowledge.excludedChannelIds"
               options={channels.filter((c) => c.type === 0 || c.type === 5 || c.type === 4 || c.type === 15).map((c) => ({ id: c.id, label: c.type === 4 ? `📁 ${c.name}` : `# ${c.name}` }))}
               selected={config.serverKnowledge.excludedChannelIds}
+            />
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="🛡️ Julia für Mods"
+          description="Owner und Admins können Julia jederzeit Einstellungen ändern lassen („Julia, setz den Level-up-Kanal auf #level“, „schalte Tickets an“, „trag #spam bei den ignorierten Kanälen ein“). Hier legst du fest, was Mods (Recht „Mitglieder moderieren“, „Kicken“, „Bannen“ oder „Nachrichten verwalten“) ändern lassen dürfen."
+        >
+          <input type="hidden" name="modSettings.present" value="1" />
+          <ToggleRow name="modSettings.enabled" label="Mods dürfen Julia Einstellungen ändern lassen" description="Schutz und Moderation brauchen immer einen Bestätigungs-Klick, alles andere hat einen „Rückgängig“-Knopf (1 Stunde)." defaultChecked={config.modSettings.enabled} />
+          <div className="grid gap-1.5 text-sm">
+            <span className="font-semibold">Diese Bereiche dürfen Mods ändern</span>
+            <ChipPicker
+              name="modSettings.modules"
+              options={MODULES.filter((m) => m.hasSettings && m.status === 'available' && !m.ownerOnly && !NEVER_FOR_MODS.includes(m.id)).map((m) => ({ id: m.id, label: `${m.icon} ${m.name.de}` }))}
+              selected={config.modSettings.modules}
             />
           </div>
         </SectionCard>

@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.87.0',
+    date: '2026-12-23',
+    title: 'Julia stellt auch für Mods ein',
+    changes: [
+      { type: 'neu', text: 'Mods dürfen Julia Einstellungen ändern lassen – in den Bereichen, die du unter Julia → „🛡️ Julia für Mods“ freigibst (Owner-Bereich nie). Schutz und Moderation weiter nur mit Bestätigungs-Klick.', link: 'g:julia' },
+      { type: 'neu', text: 'Julia stellt jetzt auch Kanäle und Rollen ein: „setz den Level-up-Kanal auf #level“, „trag #spam bei den ignorierten Kanälen ein“, „nimm @Bots wieder raus“.' },
+      { type: 'fix', text: 'Flirt-Ton: Julia sagt immer, warum sie gerade nicht flirtet – auch wenn der aktive Modus Flirten abschaltet. „/julia flirty an“ zeigt sofort, ob es im Kanal klappt. Frühere Absagen im Verlauf bremsen nicht mehr.' },
+    ],
+  },
+  {
     version: '0.86.1',
     date: '2026-12-23',
     title: 'Flirt-Ton per Knopf, kein Alters-Fragen mehr',

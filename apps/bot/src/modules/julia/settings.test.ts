@@ -50,4 +50,27 @@ describe('Julia ändert Einstellungen', () => {
     expect((await applySetting(bot, guild, { kind: 'einstellung', moduleId: 'gibtsnicht', field: null, value: 'an' }, 'u')).ok).toBe(false);
     expect((await applySetting(bot, guild, { kind: 'einstellung', moduleId: 'owner', field: null, value: 'aus' }, 'u')).ok).toBe(false);
   });
+
+  it('Kanäle und Rollen: per Erwähnung, Name, Liste dazu/weg (0.87.0)', async () => {
+    const C1 = '200000000000000001', C2 = '200000000000000002', R1 = '300000000000000001';
+    const g = {
+      id: G,
+      channels: { cache: new Map([[C1, { id: C1, name: 'level-ups' }], [C2, { id: C2, name: 'bot-spam' }]]) },
+      roles: { cache: new Map([[R1, { id: R1, name: 'Stummgeschaltet' }]]) },
+    } as never;
+    const { bot, rows } = fakeBot({ level: { enabled: true, config: {} } });
+    const set = (field: string, value: string) => applySetting(bot, g, { kind: 'einstellung', moduleId: 'level', field, value }, 'u');
+    expect((await set('levelUpChannelId', `<#${C1}>`)).ok).toBe(true);
+    expect((rows.level!.config as { levelUpChannelId: string }).levelUpChannelId).toBe(C1);
+    expect((await set('levelUpChannelId', '#gibtsnicht')).text).toMatch(/nicht gefunden/);
+    expect((await set('ignoredChannelIds', '+ #bot-spam')).ok).toBe(true);
+    expect((await set('ignoredChannelIds', `+ <#${C1}>`)).ok).toBe(true);
+    expect((rows.level!.config as { ignoredChannelIds: string[] }).ignoredChannelIds).toEqual([C2, C1]);
+    expect((await set('ignoredChannelIds', '- bot-spam')).ok).toBe(true);
+    expect((rows.level!.config as { ignoredChannelIds: string[] }).ignoredChannelIds).toEqual([C1]);
+    expect((await set('ignoredRoleIds', 'Stummgeschaltet')).ok).toBe(true);
+    expect((rows.level!.config as { ignoredRoleIds: string[] }).ignoredRoleIds).toEqual([R1]);
+    expect((await set('levelUpChannelId', 'aus')).ok).toBe(true);
+    expect((rows.level!.config as { levelUpChannelId: string }).levelUpChannelId).toBe('');
+  });
 });

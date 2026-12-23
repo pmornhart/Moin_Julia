@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits, type Guild, type GuildMember } from 'discord.js';
 import { loadSettings } from '@moin/db';
-import { describeAction, JULIA_TOOL_PERMISSION, MOD_PERMISSIONS, parseJuliaConfig, parseRoyal, royalRuler, t, toolsFor, type JuliaAction, type Locale, type TranslationKey } from '@moin/shared';
+import { accessIncludes, describeAction, JULIA_TOOL_PERMISSION, MOD_PERMISSIONS, parseJuliaConfig, parseRoyal, royalRuler, t, toolsFor, type JuliaAction, type Locale, type TranslationKey } from '@moin/shared';
 import type { BotContext, ComponentContext } from '../../core/types.js';
-import { applySetting, canConfigure } from './settings.js';
+import { applySetting, settingsAccessFor } from './settings.js';
 
 /**
  * Julia-Werkzeuge: Julia schlägt Aktionen vor, die fragende Person bestätigt per Knopf.
@@ -133,7 +133,7 @@ export async function onActionButton(ctx: ComponentContext): Promise<void> {
     // Einstellungen hängen nicht an den Julia-Werkzeugen, sondern an Owner/Admin/Instanz-Admin
     const fail: Fail | null =
       action.kind === 'einstellung'
-        ? canConfigure(guild, requester, settings?.instanceOwnerId)
+        ? accessIncludes(settingsAccessFor(guild, requester, settings?.instanceOwnerId, config), action.moduleId)
           ? await run(bot, guild, requester, action, locale)
           : 'noPermission'
         : !config.tools.enabled
