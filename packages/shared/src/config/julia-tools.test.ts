@@ -7,11 +7,11 @@ const MAX = '100000000000000301';
 describe('Julia-Werkzeuge', () => {
   it('Standard: aus; ohne Discord-Recht kein Werkzeug', () => {
     const c = parseJuliaConfig({});
-    expect(c.tools).toEqual({ enabled: false, allowed: ['dm', 'timeout', 'kanal', 'rolle'] });
+    expect(c.tools).toEqual({ enabled: false, allowed: ['dm', 'timeout', 'kanal', 'rolle', 'warn', 'untimeout', 'kick', 'ban', 'loeschen'], confirm: true });
     expect(toolsFor(c.tools, () => true)).toEqual([]);
-    const on = { enabled: true, allowed: ['dm', 'timeout', 'kanal'] as const };
+    const on = { enabled: true, confirm: true, allowed: ['dm', 'timeout', 'kanal'] as const };
     expect(toolsFor({ ...on, allowed: [...on.allowed] }, (p) => p === 'ManageChannels')).toEqual(['kanal']);
-    expect(toolsFor({ enabled: true, allowed: ['timeout'] }, () => true)).toEqual(['timeout']);
+    expect(toolsFor({ enabled: true, confirm: true, allowed: ['timeout'] }, () => true)).toEqual(['timeout']);
   });
 
   it('Markierungen werden erkannt und aus dem Text entfernt', () => {
@@ -67,5 +67,27 @@ describe('Julia-Werkzeug „Rolle anlegen“', () => {
     expect(actionsPrompt(['rolle'], [], false)).toContain('nur auf Bitte des Server-Owners');
     expect(actionsPrompt(['rolle'], [], true)).toContain('admin = Administrator');
     expect(describeAction(admin)).toContain('Administrator');
+  });
+});
+
+describe('Julia mit Mod-Rechten (0.89.0)', () => {
+  it('Markierungen für verwarnen, kicken, bannen, löschen', () => {
+    const r = extractActions(`Erledigt.\n[[aktion: ban | <@${MAX}> | Spam-Bot]]\n[[aktion: warn | ${MAX} | Ton]]\n[[aktion: loeschen | 500 | <@${MAX}>]]`);
+    expect(r.actions).toEqual([
+      { kind: 'ban', userId: MAX, reason: 'Spam-Bot' },
+      { kind: 'warn', userId: MAX, reason: 'Ton' },
+      { kind: 'loeschen', count: 100, userId: MAX },
+    ]);
+    expect(extractActions('[[aktion: loeschen | 20]]').actions[0]).toEqual({ kind: 'loeschen', count: 20, userId: null });
+    expect(extractActions('[[aktion: kick | niemand]]').actions).toEqual([]);
+  });
+
+  it('Bann nur mit Bann-Recht und nur gegen erwähnte Personen', () => {
+    expect(toolsFor({ enabled: true, allowed: ['ban', 'kick'], confirm: true }, (p) => p === 'BanMembers')).toEqual(['ban']);
+    expect(actionAllowed({ kind: 'ban', userId: MAX, reason: '' }, ['ban'], [MAX])).toBe(true);
+    expect(actionAllowed({ kind: 'ban', userId: MAX, reason: '' }, ['ban'], [])).toBe(false);
+    expect(actionAllowed({ kind: 'loeschen', count: 5, userId: null }, ['loeschen'], [])).toBe(true);
+    expect(actionsPrompt(['ban'], [], false, false)).toContain('sofort ausgeführt');
+    expect(describeAction({ kind: 'ban', userId: MAX, reason: 'x' })).toContain('bannen');
   });
 });

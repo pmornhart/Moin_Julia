@@ -68,7 +68,7 @@ export async function saveJuliaSettings(guildId: string, form: FormData): Promis
     memoryEnabled: formBool(form, 'memoryEnabled'),
     // Werkzeuge: nur wenn der Bereich im Formular war (Haken aus = Feld fehlt ganz)
     tools: form.has('tools.present')
-      ? { enabled: formBool(form, 'tools.enabled'), allowed: form.getAll('tools.allowed').filter((v): v is (typeof JULIA_TOOLS)[number] => JULIA_TOOLS.includes(v as never)) }
+      ? { enabled: formBool(form, 'tools.enabled'), confirm: formBool(form, 'tools.confirm'), allowed: form.getAll('tools.allowed').filter((v): v is (typeof JULIA_TOOLS)[number] => JULIA_TOOLS.includes(v as never)) }
       : current.tools,
     serverKnowledge: form.has('serverKnowledge.present')
       ? {

@@ -9,6 +9,7 @@ import {
   DEFAULT_PERSONA,
   isCompatProvider,
   JULIA_TOOL_LABELS,
+  JULIA_PERMISSION_LABELS,
   JULIA_TOOL_PERMISSION,
   JULIA_TOOLS,
   LIMIT_PERIOD_LABELS,
@@ -252,18 +253,24 @@ export function JuliaForm({
         </SectionCard>
 
         <SectionCard
-          title="🛠️ Julia darf handeln" advanced
-          description="Julia schlägt auf Bitte eine Aktion vor (Privatnachricht, Timeout, Kanal anlegen) – ausgeführt wird erst nach Klick auf „Ja, ausführen“. Nur wer selbst das passende Discord-Recht hat, kann sie darum bitten. Personen müssen in der Nachricht mit @ erwähnt sein."
+          title="🛠️ Julia darf handeln (Mod-Rechte)"
+          description="Auf Bitte eines Team-Mitglieds verwarnt, timeoutet, kickt oder bannt Julia, hebt Timeouts auf, löscht Nachrichten, schreibt Privatnachrichten und legt Kanäle oder Rollen an. Mod-Aktionen laufen über die Moderation – mit Fall-Nummer und Mod-Log. Bitten darf nur, wer selbst das passende Discord-Recht hat; Personen müssen mit @ erwähnt sein. Server-Owner, Herrscher und Gleich- oder Höhergestellte rührt Julia nie an."
         >
           <input type="hidden" name="tools.present" value="1" />
           <ToggleRow name="tools.enabled" label="Julia-Werkzeuge erlauben" defaultChecked={config.tools.enabled} />
+          <ToggleRow
+            name="tools.confirm"
+            label="Erst nach Bestätigungs-Klick ausführen"
+            description="Aus = Julia handelt sofort, sobald jemand aus dem Team sie darum bittet (die Rechte prüft der Bot trotzdem jedes Mal). Heikle Einstellungen (Schutz, Moderation) brauchen immer den Klick."
+            defaultChecked={config.tools.confirm}
+          />
           <fieldset className="grid gap-1.5 text-sm">
             <legend className="mb-1 font-semibold">Diese Werkzeuge</legend>
             {JULIA_TOOLS.map((tool) => (
               <label key={tool} className="flex items-center gap-2">
                 <input type="checkbox" name="tools.allowed" value={tool} defaultChecked={config.tools.allowed.includes(tool)} className="size-4 accent-coral-500" />
                 <span>
-                  {JULIA_TOOL_LABELS[tool]} <span className="text-fog-500">– braucht „{JULIA_TOOL_PERMISSION[tool] === 'ModerateMembers' ? 'Mitglieder im Timeout' : 'Kanäle verwalten'}“</span>
+                  {JULIA_TOOL_LABELS[tool]} <span className="text-fog-500">– braucht „{JULIA_PERMISSION_LABELS[JULIA_TOOL_PERMISSION[tool]]}“</span>
                 </span>
               </label>
             ))}

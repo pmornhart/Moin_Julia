@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits, type Guild, type GuildMember } from 'discord.js';
 import { loadSettings } from '@moin/db';
-import { accessIncludes, describeAction, JULIA_TOOL_PERMISSION, MOD_PERMISSIONS, parseJuliaConfig, parseRoyal, royalRuler, t, toolsFor, type JuliaAction, type Locale, type TranslationKey } from '@moin/shared';
+import { accessIncludes, describeAction, JULIA_TOOL_PERMISSION, MOD_PERMISSIONS, parseJuliaConfig, parseRoyal, royalRuler, t, toolsFor, type JuliaAction, type JuliaConfig, type Locale, type TranslationKey } from '@moin/shared';
 import type { BotContext, ComponentContext } from '../../core/types.js';
+import { moderate, ModerationError } from '../moderation/actions.js';
 import { applySetting, settingsAccessFor } from './settings.js';
 
 /**
@@ -12,6 +13,7 @@ import { applySetting, settingsAccessFor } from './settings.js';
  */
 interface Pending {
   guildId: string;
+  channelId: string;
   requesterId: string;
   actions: JuliaAction[];
   expires: number;
@@ -25,11 +27,11 @@ export function resetPendingActions(): void {
 }
 
 /** Bestätigungs-Nachricht mit zwei Knöpfen – nur die fragende Person kann drücken */
-export function actionPrompt(guildId: string, _channelId: string, requesterId: string, actions: JuliaAction[], locale: Locale) {
+export function actionPrompt(guildId: string, channelId: string, requesterId: string, actions: JuliaAction[], locale: Locale) {
   const now = Date.now();
   for (const [key, p] of pending) if (p.expires < now) pending.delete(key);
   const id = randomBytes(6).toString('hex');
-  pending.set(id, { guildId, requesterId, actions, expires: now + EXPIRE_MS });
+  pending.set(id, { guildId, channelId, requesterId, actions, expires: now + EXPIRE_MS });
   return {
     content: t(locale, 'julia.act.ask', { user: `<@${requesterId}>`, list: actions.map(describeAction).join('\n') }),
     components: [
@@ -61,7 +63,7 @@ export function canModerate(guild: Pick<Guild, 'ownerId'>, requester: Pick<Guild
   return requester.roles.highest.position > target.roles.highest.position;
 }
 
-async function run(bot: BotContext, guild: Guild, requester: GuildMember, action: JuliaAction, locale: Locale): Promise<Fail | null> {
+async function run(bot: BotContext, guild: Guild, requester: GuildMember, action: JuliaAction, locale: Locale, channelId: string): Promise<Fail | { text: string } | null> {
   const reason = t(locale, 'julia.act.reason', { user: requester.user.username }).slice(0, 400);
   if (action.kind === 'einstellung') {
     const done = await applySetting(bot, guild, action, requester.id);
@@ -91,6 +93,49 @@ async function run(bot: BotContext, guild: Guild, requester: GuildMember, action
     const created = await guild.channels.create({ name: action.name, type: action.voice ? ChannelType.GuildVoice : ChannelType.GuildText, reason }).catch(() => null);
     return created ? null : 'botCannot';
   }
+  if (action.kind === 'loeschen') {
+    const channel = await guild.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased() || !('bulkDelete' in channel)) return 'botCannot';
+    if (!channel.permissionsFor(guild.members.me!)?.has(PermissionFlagsBits.ManageMessages)) return 'botCannot';
+    if (!channel.permissionsFor(requester)?.has(PermissionFlagsBits.ManageMessages)) return 'noPermission';
+    // Bestätigungs-/Julia-Nachrichten der letzten Sekunden nicht mitzählen: 100 holen, filtern, die gewünschte Anzahl löschen
+    const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+    if (!recent) return 'botCannot';
+    const twoWeeks = Date.now() - 13.9 * 86_400_000;
+    const pick = [...recent.values()].filter((m) => m.createdTimestamp > twoWeeks && !m.pinned && (action.userId ? m.author.id === action.userId : m.author.id !== guild.members.me!.id)).slice(0, action.count);
+    if (!pick.length) return { text: 'keine passenden Nachrichten (nur die letzten 14 Tage)' };
+    const done = await channel.bulkDelete(pick, true).catch(() => null);
+    return done ? null : 'botCannot';
+  }
+  // Mod-Aktionen über die Moderation: Fall-Nummer, Mod-Log, Privatnachricht, Eskalation (0.89.0)
+  if (action.kind === 'warn' || action.kind === 'kick' || action.kind === 'ban' || action.kind === 'untimeout' || action.kind === 'timeout') {
+    const user = await bot.client.users.fetch(action.userId).catch(() => null);
+    if (!user || user.bot) return 'notFound';
+    const member = await guild.members.fetch(action.userId).catch(() => null);
+    if (!member && action.kind !== 'ban') return 'notFound';
+    const settings = await loadSettings(bot.prisma).catch(() => null);
+    if (royalRuler(parseRoyal(settings?.juliaRoyal), action.userId, settings?.instanceOwnerId ?? null)) return 'protected';
+    if (member && !canModerate(guild, requester, member)) return 'protected';
+    const type = action.kind === 'warn' ? 'WARN' : action.kind === 'kick' ? 'KICK' : action.kind === 'ban' ? 'BAN' : action.kind === 'untimeout' ? 'UNTIMEOUT' : 'TIMEOUT';
+    const why = 'reason' in action && action.reason ? action.reason : '';
+    try {
+      await moderate(bot, {
+        guild,
+        type,
+        targetUser: user,
+        targetMember: member,
+        moderator: requester,
+        reason: `${why || 'ohne Angabe'} (über Julia)`.slice(0, 500),
+        ...(action.kind === 'timeout' ? { durationMs: action.minutes * 60_000 } : {}),
+        source: 'command',
+      });
+      return null;
+    } catch (error) {
+      if (error instanceof ModerationError) return { text: t(locale, error.key, error.vars as Record<string, string>) };
+      bot.logger.warn({ err: error, guildId: guild.id }, 'Julia: Mod-Aktion fehlgeschlagen');
+      return 'botCannot';
+    }
+  }
   const target = await guild.members.fetch(action.userId).catch(() => null);
   if (!target || target.user.bot) return 'notFound';
   if (action.kind === 'dm') {
@@ -98,13 +143,33 @@ async function run(bot: BotContext, guild: Guild, requester: GuildMember, action
     const sent = await target.send({ content: text.slice(0, 2000), allowedMentions: { parse: [] } }).catch(() => null);
     return sent ? null : 'dmClosed';
   }
-  // Timeout: nie gegen Server-Owner, Herrscher, sich selbst oder Höhergestellte
-  const settings = await loadSettings(bot.prisma).catch(() => null);
-  if (royalRuler(parseRoyal(settings?.juliaRoyal), target.id, settings?.instanceOwnerId ?? null)) return 'protected';
-  if (!canModerate(guild, requester, target)) return 'protected';
-  if (!target.moderatable) return 'botCannot';
-  const done = await target.timeout(action.minutes * 60_000, reason).catch(() => null);
-  return done ? null : 'botCannot';
+  return 'invalid';
+}
+
+/**
+ * Aktionen ausführen – nach dem Bestätigungs-Klick oder (Einstellung „sofort ausführen“) direkt.
+ * Alles wird hier noch einmal geprüft: Werkzeug an, Discord-Recht der Person, Rangfolge, Bot-Rechte.
+ */
+export async function executeActions(bot: BotContext, guild: Guild, requester: GuildMember, channelId: string, actions: JuliaAction[], locale: Locale, config: JuliaConfig, instanceOwnerId: string | null | undefined): Promise<string[]> {
+  const tools = toolsFor(config.tools, juliaHas(requester, instanceOwnerId));
+  const lines: string[] = [];
+  for (const action of actions) {
+    // Einstellungen hängen nicht an den Julia-Werkzeugen, sondern an Owner/Admin/Instanz-Admin (und freigegebene Mod-Bereiche)
+    const fail =
+      action.kind === 'einstellung'
+        ? accessIncludes(settingsAccessFor(guild, requester, instanceOwnerId, config), action.moduleId)
+          ? await run(bot, guild, requester, action, locale, channelId)
+          : 'noPermission'
+        : !config.tools.enabled
+          ? 'disabled'
+          : !tools.includes(action.kind)
+            ? 'noPermission'
+            : await run(bot, guild, requester, action, locale, channelId);
+    const reason = fail === null ? '' : typeof fail === 'object' ? fail.text : t(locale, `julia.act.r.${fail}` as TranslationKey);
+    lines.push(fail ? `${describeAction(action)}\n${t(locale, 'julia.act.failed', { reason })}` : describeAction(action));
+    if (!fail) bot.logger.info({ guildId: guild.id, by: requester.id, action: action.kind }, 'Julia-Werkzeug ausgeführt');
+  }
+  return lines;
 }
 
 /** Knopf „Ja, ausführen“ / „Abbrechen“ */
@@ -127,22 +192,6 @@ export async function onActionButton(ctx: ComponentContext): Promise<void> {
   await interaction.deferUpdate();
   const config = await bot.modules.config(guild.id, 'julia', parseJuliaConfig);
   const settings = await loadSettings(bot.prisma).catch(() => null);
-  const tools = toolsFor(config.tools, juliaHas(requester, settings?.instanceOwnerId));
-  const lines: string[] = [];
-  for (const action of entry.actions) {
-    // Einstellungen hängen nicht an den Julia-Werkzeugen, sondern an Owner/Admin/Instanz-Admin
-    const fail: Fail | null =
-      action.kind === 'einstellung'
-        ? accessIncludes(settingsAccessFor(guild, requester, settings?.instanceOwnerId, config), action.moduleId)
-          ? await run(bot, guild, requester, action, locale)
-          : 'noPermission'
-        : !config.tools.enabled
-          ? 'disabled'
-          : !tools.includes(action.kind)
-            ? 'noPermission'
-            : await run(bot, guild, requester, action, locale);
-    lines.push(fail ? `${describeAction(action)}\n${t(locale, 'julia.act.failed', { reason: t(locale, `julia.act.r.${fail}` as TranslationKey) })}` : describeAction(action));
-    if (!fail) bot.logger.info({ guildId: guild.id, by: requester.id, action: action.kind }, 'Julia-Werkzeug ausgeführt');
-  }
+  const lines = await executeActions(bot, guild, requester, entry.channelId, entry.actions, locale, config, settings?.instanceOwnerId);
   await interaction.editReply({ content: t(locale, 'julia.act.done', { user: `<@${requester.id}>`, list: lines.join('\n') }).slice(0, 2000), components: [], allowedMentions: { parse: [] } });
 }

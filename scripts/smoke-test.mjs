@@ -881,15 +881,20 @@ check((await page.getByLabel('🚫 Blacklist – Personen: ausgewählt').getByTe
 check(!(await page.getByRole('switch', { name: 'Julia-Werkzeuge erlauben' }).isChecked()), 'Julia-Werkzeuge sind ab Werk aus');
 await page.getByRole('switch', { name: 'Julia-Werkzeuge erlauben' }).click();
 await page.getByRole('checkbox', { name: /^Kanal anlegen/ }).uncheck();
+// 0.89.0: Mod-Rechte – Bannen/Kicken wählbar, Bestätigung ab Werk an, „sofort“ umschaltbar
+check((await page.getByRole('checkbox', { name: /^Person bannen.*Mitglieder bannen/ }).isChecked()) && (await page.getByRole('switch', { name: 'Erst nach Bestätigungs-Klick ausführen' }).isChecked()), 'Julia-Mod-Rechte: Bannen dabei, Bestätigung ab Werk an');
+await page.getByRole('switch', { name: 'Erst nach Bestätigungs-Klick ausführen' }).click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
 await page.reload();
 check(
   (await page.getByRole('switch', { name: 'Julia-Werkzeuge erlauben' }).isChecked()) &&
     (await page.getByRole('checkbox', { name: /^Person timeouten/ }).isChecked()) &&
-    !(await page.getByRole('checkbox', { name: /^Kanal anlegen/ }).isChecked()),
-  'Julia-Werkzeuge: Schalter und Auswahl bleiben gespeichert',
+    !(await page.getByRole('checkbox', { name: /^Kanal anlegen/ }).isChecked()) &&
+    !(await page.getByRole('switch', { name: 'Erst nach Bestätigungs-Klick ausführen' }).isChecked()),
+  'Julia-Werkzeuge: Schalter, „sofort ausführen“ und Auswahl bleiben gespeichert',
 );
+await page.getByRole('switch', { name: 'Erst nach Bestätigungs-Klick ausführen' }).click();
 await page.getByRole('switch', { name: 'Julia-Werkzeuge erlauben' }).click();
 await page.getByRole('checkbox', { name: /^Kanal anlegen/ }).check();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();

@@ -1,7 +1,23 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BotContext, ComponentContext } from '../../core/types.js';
-import { actionPrompt, canModerate, onActionButton, resetPendingActions } from './actions.js';
+import { actionPrompt, canModerate, executeActions, onActionButton, resetPendingActions } from './actions.js';
+import { parseJuliaConfig } from '@moin/shared';
+
+// Mod-Aktionen laufen über die Moderation (Fall, Mod-Log) – hier nachgebildet: führt die Discord-Aktion aus
+const moderateMock = vi.hoisted(() => vi.fn());
+vi.mock('../moderation/actions.js', () => ({
+  ModerationError: class ModerationError extends Error {
+    constructor(readonly key: string, readonly vars: Record<string, string> = {}) {
+      super(key);
+    }
+  },
+  moderate: moderateMock,
+}));
+moderateMock.mockImplementation(async (_bot: unknown, input: { type: string; targetMember: { timeout: (ms: number | null, r: string) => Promise<unknown> } | null; durationMs?: number; reason: string }) => {
+  if (input.type === 'TIMEOUT') await input.targetMember!.timeout(input.durationMs!, input.reason);
+  return { modCase: { id: 1 } };
+});
 
 vi.mock('@moin/db', () => ({ loadSettings: vi.fn(async () => ({ instanceOwnerId: '100000000000000999', juliaRoyal: null })) }));
 
@@ -14,7 +30,7 @@ const roleAt = (position: number) => ({ roles: { highest: { position } } });
 
 function setup(opts: { toolsOn?: boolean; annaMod?: boolean; maxRank?: number; targetId?: string } = {}) {
   const target = { id: opts.targetId ?? MAX, user: { bot: false }, moderatable: true, timeout: vi.fn(async () => ({})), send: vi.fn(async () => ({})), ...roleAt(opts.maxRank ?? 1) };
-  const anna = { id: ANNA, displayName: 'Anna', user: { username: 'anna' }, permissions: { has: (p: bigint) => (opts.annaMod ?? true) && p === PermissionFlagsBits.ModerateMembers }, ...roleAt(5) };
+  const anna = { id: ANNA, displayName: 'Anna', user: { username: 'anna' }, permissions: { has: (p: bigint) => (opts.annaMod ?? true) && (p === PermissionFlagsBits.ModerateMembers || p === PermissionFlagsBits.BanMembers) }, ...roleAt(5) };
   const guild = {
     id: GUILD,
     name: 'Moin',
@@ -23,8 +39,9 @@ function setup(opts: { toolsOn?: boolean; annaMod?: boolean; maxRank?: number; t
     channels: { create: vi.fn(async () => ({})) },
   };
   const bot = {
-    modules: { config: async (_g: string, _m: string, parse: (raw: unknown) => unknown) => parse({ tools: { enabled: opts.toolsOn ?? true, allowed: ['dm', 'timeout', 'kanal'] } }) },
-    logger: { info: vi.fn() },
+    modules: { config: async (_g: string, _m: string, parse: (raw: unknown) => unknown) => parse({ tools: { enabled: opts.toolsOn ?? true, allowed: ['dm', 'timeout', 'kanal', 'ban'] } }) },
+    client: { users: { fetch: vi.fn(async (id: string) => ({ id, bot: false, tag: 'max' })) } },
+    logger: { info: vi.fn(), warn: vi.fn() },
     prisma: {},
   } as unknown as BotContext;
   const press = (customId: string, userId = ANNA) => {
@@ -69,7 +86,7 @@ describe('Julia-Werkzeuge: Bestätigung', () => {
 
     const ok = w.press(buttonId(prompt, 0));
     await ok.run();
-    expect(w.target.timeout).toHaveBeenCalledWith(600_000, 'Julia, bestätigt von anna');
+    expect(w.target.timeout).toHaveBeenCalledWith(600_000, 'Spam (über Julia)');
     expect(ok.interaction.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('✅ Erledigt') }));
     // Zweimal drücken geht nicht
     const again = w.press(buttonId(prompt, 0));
@@ -82,8 +99,8 @@ describe('Julia-Werkzeuge: Bestätigung', () => {
     const cases = [
       { opts: { annaMod: false }, text: 'dir fehlt das nötige Discord-Recht' },
       { opts: { toolsOn: false }, text: 'Julia-Werkzeuge sind auf diesem Server aus' },
-      { opts: { targetId: OWNER }, text: 'kann Julia nicht timeouten' },
-      { opts: { maxRank: 9 }, text: 'kann Julia nicht timeouten' },
+      { opts: { targetId: OWNER }, text: 'kann Julia nicht moderieren' },
+      { opts: { maxRank: 9 }, text: 'kann Julia nicht moderieren' },
     ];
     for (const c of cases) {
       resetPendingActions();
@@ -107,6 +124,43 @@ describe('Julia-Werkzeuge: Bestätigung', () => {
     const prompt2 = actionPrompt(GUILD, 'c', ANNA, [{ kind: 'dm', userId: MAX, text: 'Bitte ruhiger.' }], 'de');
     await w.press(buttonId(prompt2, 0)).run();
     expect(w.target.send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('im Auftrag von Anna') }));
+  });
+});
+
+describe('Julia mit Mod-Rechten (0.89.0)', () => {
+  beforeEach(() => {
+    resetPendingActions();
+    moderateMock.mockClear();
+  });
+
+  it('Bann läuft über die Moderation mit der fragenden Person als Moderator', async () => {
+    const w = setup();
+    const config = parseJuliaConfig({ tools: { enabled: true, allowed: ['ban'], confirm: false } });
+    const anna = await w.guild.members.fetch(ANNA);
+    const lines = await executeActions(w.bot, w.guild as never, anna as never, 'c', [{ kind: 'ban', userId: MAX, reason: 'Spam-Bot' }], 'de', config, null);
+    expect(moderateMock).toHaveBeenCalledWith(w.bot, expect.objectContaining({ type: 'BAN', moderator: anna, reason: 'Spam-Bot (über Julia)' }));
+    expect(lines[0]).toContain('bannen');
+    expect(lines[0]).not.toContain('nicht geklappt');
+  });
+
+  it('ohne Bann-Recht, gegen Höhergestellte oder Werkzeug nicht erlaubt: kein Bann', async () => {
+    const config = parseJuliaConfig({ tools: { enabled: true, allowed: ['ban'] } });
+    for (const opts of [{ annaMod: false }, { maxRank: 9 }]) {
+      const w = setup(opts);
+      const anna = await w.guild.members.fetch(ANNA);
+      await executeActions(w.bot, w.guild as never, anna as never, 'c', [{ kind: 'ban', userId: MAX, reason: '' }], 'de', config, null);
+    }
+    const w = setup();
+    const anna = await w.guild.members.fetch(ANNA);
+    await executeActions(w.bot, w.guild as never, anna as never, 'c', [{ kind: 'kick', userId: MAX, reason: '' }], 'de', config, null);
+    expect(moderateMock).not.toHaveBeenCalled();
+  });
+
+  it('alte Einstellung „alle Werkzeuge“ bekommt die neuen dazu, Bestätigung bleibt Standard', () => {
+    const c = parseJuliaConfig({ tools: { enabled: true, allowed: ['dm', 'timeout', 'kanal', 'rolle'] } });
+    expect(c.tools.allowed).toEqual(expect.arrayContaining(['ban', 'kick', 'warn', 'loeschen']));
+    expect(c.tools.confirm).toBe(true);
+    expect(parseJuliaConfig({ tools: { enabled: true, allowed: ['dm'] } }).tools.allowed).toEqual(['dm']);
   });
 });
 

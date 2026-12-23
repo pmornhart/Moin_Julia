@@ -133,3 +133,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Flirt-Ton per Knopf 0.86.1 | 23.12.2026 | 🪄 18+-Rolle, #flirt-ecke, Panel „Ich bin 18+“ per Knopf; Julia fragt nicht mehr nach dem Alter | – | – |
 | Julia für Mods 0.87.0 | 23.12.2026 | Mods lassen Julia Einstellungen ändern (freigegebene Bereiche), Kanäle/Rollen per Julia, Flirt-Gründe | – | – |
 | Dashboard aufgeräumt 0.88.0 | 23.12.2026 | Sprungleiste auf langen Seiten, zuklappbare Bereiche, Julia-Seite entrümpelt | – | – |
+| Julia mit Mod-Rechten 0.89.0 | 23.12.2026 | Julia verwarnt, kickt, bannt, löscht Nachrichten (über die Moderation), optional ohne Bestätigungs-Klick | – | – |

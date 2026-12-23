@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.89.0',
+    date: '2026-12-23',
+    title: 'Julia mit echten Mod-Rechten',
+    changes: [
+      { type: 'neu', text: 'Julia verwarnt, timeoutet, kickt und bannt, hebt Timeouts auf und löscht Nachrichten (bis 100, auch nur von einer Person) – auf Bitte aus dem Team. Läuft über die Moderation: Fall-Nummer, Mod-Log, Privatnachricht.', link: 'g:julia' },
+      { type: 'neu', text: '„Erst nach Bestätigungs-Klick ausführen“ lässt sich ausschalten – dann handelt Julia sofort. Die Rechte prüft der Bot trotzdem jedes Mal; Owner, Herrscher und Gleich-/Höhergestellte rührt Julia nie an.' },
+      { type: 'besser', text: 'Der Bereich „🛠️ Julia darf handeln“ ist nicht mehr unter „Erweitert“ versteckt. Wer bisher alle Werkzeuge erlaubt hatte, bekommt die neuen automatisch dazu.' },
+    ],
+  },
+  {
     version: '0.88.0',
     date: '2026-12-23',
     title: 'Dashboard aufgeräumt',

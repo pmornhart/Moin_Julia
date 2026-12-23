@@ -452,7 +452,7 @@ export function buildSystemPrompt(input: {
   /** Stichwort-Regeln, die auf diese Nachricht zutreffen */
   extraRules?: { word: string; instruction: string }[];
   /** Werkzeuge, die diese Person nutzen darf, und die erwähnten Personen */
-  tools?: { tools: JuliaTool[]; targets: { id: string; name: string }[]; canAdmin?: boolean };
+  tools?: { tools: JuliaTool[]; targets: { id: string; name: string }[]; canAdmin?: boolean; confirm?: boolean };
   /** Dashboard-Wegweiser und (für Owner/Admins) das Einstellungs-Werkzeug */
   dashboard?: string[];
   /** Server-Sprache „🍼 Für Dummies“: alles super einfach erklären */
@@ -490,7 +490,7 @@ export function buildSystemPrompt(input: {
   for (const rule of input.extraRules ?? []) {
     if (rule.instruction.trim()) lines.push(`- Besondere Regel (Stichwort „${clean(rule.word)}“ wurde erwähnt): ${rule.instruction.replace(/\n/g, ' ').slice(0, 600)}`);
   }
-  const actions = actionsPrompt(input.tools?.tools ?? [], input.tools?.targets ?? [], input.tools?.canAdmin ?? false);
+  const actions = actionsPrompt(input.tools?.tools ?? [], input.tools?.targets ?? [], input.tools?.canAdmin ?? false, input.tools?.confirm ?? true);
   if (actions) lines.push(actions);
   for (const d of input.dashboard ?? []) if (d) lines.push(d);
   if (input.simple) {

@@ -66,7 +66,7 @@ import {
 import type { BotContext, BotModule, CommandContext, SlashCommand } from '../../core/types.js';
 import { recordHeal } from '../../core/self-heal.js';
 import { ensureVoiceAccess, isVoiceAccessChannel } from '../../core/voice-access.js';
-import { actionPrompt, canCreateAdminRole, juliaHas, onActionButton } from './actions.js';
+import { actionPrompt, canCreateAdminRole, executeActions, juliaHas, onActionButton } from './actions.js';
 import { applySetting, isSensitiveSetting, onUndoButton, settingResult, settingsAccessFor, settingsCatalog } from './settings.js';
 import { conversationIn, forceStopAllConversations, startConversation, stopAllConversations } from './conversation.js';
 import { speak } from './voice.js';
@@ -128,6 +128,8 @@ export function resetRateLimits(): void {
 type Outcome = ({ kind: 'reply'; parts: string[] } | { kind: 'notice'; key: TranslationKey; vars?: Record<string, string> } | { kind: 'silent' }) & {
   offerFlirty?: boolean;
   actions?: JuliaAction[];
+  /** Werkzeug-Aktionen ohne Bestätigungs-Klick (Einstellung „sofort ausführen“, 0.89.0) */
+  actionsNow?: JuliaAction[];
   /** Einstellungen, die sofort geändert werden (nicht heikel) */
   settings?: Extract<JuliaAction, { kind: 'einstellung' }>[];
 };
@@ -451,7 +453,7 @@ export async function askJulia(
     loyalTo: rulerAliases(input.guild, royal, instanceOwnerId),
     style,
     extraRules: matched.map((m) => ({ word: m.word, instruction: m.rule.instruction })),
-    tools: { tools, targets, canAdmin },
+    tools: { tools, targets, canAdmin, confirm: config.tools.confirm },
     dashboard,
     simple: locale === 'dummies',
     server,
@@ -472,11 +474,14 @@ export async function askJulia(
     const allowed = extracted.actions.filter((a) => actionAllowed(a, tools, targetIds, { canAdmin, canConfigure: toolOffered }) && (a.kind !== 'einstellung' || accessIncludes(access, a.moduleId)));
     // Heikle Einstellungen und alle anderen Aktionen: Bestätigungs-Knopf; normale Einstellungen: sofort (mit Rückgängig)
     const settingsNow = allowed.filter((a): a is Extract<JuliaAction, { kind: 'einstellung' }> => a.kind === 'einstellung' && !isSensitiveSetting(a));
-    const actions = allowed.filter((a) => !(a.kind === 'einstellung' && !isSensitiveSetting(a)));
+    const pendingActions = allowed.filter((a) => !(a.kind === 'einstellung' && !isSensitiveSetting(a)));
+    // „Sofort ausführen“: Werkzeug-Aktionen ohne Klick; heikle Einstellungen brauchen weiter den Knopf
+    const actionsNow = config.tools.confirm ? [] : pendingActions.filter((a) => a.kind !== 'einstellung');
+    const actions = config.tools.confirm ? pendingActions : pendingActions.filter((a) => a.kind === 'einstellung');
     if (config.memoryEnabled && facts.length && asksToRemember(ownText)) await rememberFacts(bot, input.member, facts);
-    const extra = { ...(offerFlirty ? { offerFlirty: true } : {}), ...(actions.length ? { actions } : {}), ...(settingsNow.length ? { settings: settingsNow } : {}) };
+    const extra = { ...(offerFlirty ? { offerFlirty: true } : {}), ...(actions.length ? { actions } : {}), ...(actionsNow.length ? { actionsNow } : {}), ...(settingsNow.length ? { settings: settingsNow } : {}) };
     if (text) return { kind: 'reply', parts: splitReply(text), ...extra };
-    return actions.length || settingsNow.length ? { kind: 'reply', parts: [], ...extra } : { kind: 'notice', key: 'julia.profile.saved' };
+    return actions.length || actionsNow.length || settingsNow.length ? { kind: 'reply', parts: [], ...extra } : { kind: 'notice', key: 'julia.profile.saved' };
   } catch (error) {
     bot.logger.warn({ err: error, guildId: input.guild.id }, 'Julia: Anfrage fehlgeschlagen');
     if (error instanceof JuliaError && error.kind === 'auth') return { kind: 'notice', key: 'julia.notConnected' };
@@ -527,6 +532,8 @@ async function send(message: Message<true>, parts: string[]): Promise<void> {
     first = false;
   }
 }
+
+const instanceOwnerIdOf = async (bot: BotContext) => (await loadSettings(bot.prisma).catch(() => null))?.instanceOwnerId ?? null;
 
 async function onMessage(bot: BotContext, message: Message): Promise<void> {
   if (!message.inGuild() || message.author.bot || message.webhookId || message.system) return;
@@ -610,6 +617,10 @@ async function onMessage(bot: BotContext, message: Message): Promise<void> {
   if (outcome.offerFlirty && message.channel.isSendable()) await message.channel.send(flirtyConsentPrompt(member.id, locale)).catch(() => undefined);
   if (outcome.kind === 'reply' && outcome.actions?.length && message.channel.isSendable()) {
     await message.channel.send(actionPrompt(message.guildId, message.channelId, member.id, outcome.actions, locale)).catch(() => undefined);
+  }
+  if (outcome.kind === 'reply' && outcome.actionsNow?.length) {
+    const lines = await executeActions(bot, message.guild, member, message.channelId, outcome.actionsNow, locale, config, await instanceOwnerIdOf(bot));
+    if (message.channel.isSendable()) await message.channel.send({ content: t(locale, 'julia.act.doneNow', { user: `<@${member.id}>`, list: lines.join('\n') }).slice(0, 2000), allowedMentions: { parse: [] } }).catch(() => undefined);
   }
   for (const setting of outcome.settings ?? []) {
     const done = await applySetting(bot, message.guild, setting, member.id).catch(() => ({ ok: false, text: 'Das hat nicht geklappt.', undoId: undefined }));
@@ -1030,6 +1041,10 @@ const juliaCommand: SlashCommand = {
     for (const setting of outcome.settings ?? []) {
       const done = await applySetting(bot, interaction.guild, setting, member.id).catch(() => ({ ok: false, text: 'Das hat nicht geklappt.', undoId: undefined }));
       await interaction.followUp(settingResult(done.text, done.undoId)).catch(() => undefined);
+    }
+    if (outcome.kind === 'reply' && outcome.actionsNow?.length) {
+      const lines = await executeActions(bot, interaction.guild, member, interaction.channelId, outcome.actionsNow, locale, await juliaConfig(bot, interaction.guildId), await instanceOwnerIdOf(bot));
+      await interaction.followUp({ content: t(locale, 'julia.act.doneNow', { user: `<@${member.id}>`, list: lines.join('\n') }).slice(0, 2000), allowedMentions: { parse: [] } }).catch(() => undefined);
     }
     // Julia spricht die Antwort im Sprachkanal der Person (Text steht trotzdem da)
     if (speakIt && outcome.kind === 'reply') {
