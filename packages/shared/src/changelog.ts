@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.86.1',
+    date: '2026-12-23',
+    title: 'Flirt-Ton per Knopf, kein Alters-Fragen mehr',
+    changes: [
+      { type: 'neu', text: '🪄 „Flirt-Ton komplett einrichten“: legt die Rolle „🔞 18+“, den altersbeschränkten Kanal #flirt-ecke (nur mit der Rolle sichtbar) und den Knopf „Ich bin 18+“ in #rollen an und schaltet alles in Julia ein.', link: 'g:julia' },
+      { type: 'fix', text: 'Julia fragt nicht mehr ständig nach dem Alter: Das regelt die 18+-Rolle. Fehlt etwas, sagt Julia, was (Rolle, Kanal, Zustimmung).' },
+      { type: 'fix', text: '/julia flirty an braucht kein Alter mehr; den Zustimm-Knopf gibt es wieder, sobald man ums Flirten bittet (nicht erst nach 30 Tagen).' },
+    ],
+  },
+  {
     version: '0.86.0',
     date: '2026-12-23',
     title: 'Julia kennt den ganzen Server',

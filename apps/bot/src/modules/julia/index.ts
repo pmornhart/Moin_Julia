@@ -132,7 +132,10 @@ type Outcome = ({ kind: 'reply'; parts: string[] } | { kind: 'notice'; key: Tran
 
 /** Wen Julia schon nach dem Flirt-Ton gefragt hat (nicht nerven): Schlüssel Server:Person → Zeitpunkt */
 const flirtyAsked = new Map<string, number>();
-const ASK_AGAIN_MS = 30 * 86_400_000;
+const ASK_AGAIN_MS = 86_400_000;
+/** Bittet jemand ausdrücklich um Flirten, kommt der Zustimm-Knopf schon nach 2 Minuten wieder (0.86.1) */
+const ASK_AGAIN_WANTED_MS = 120_000;
+const WANTS_FLIRT = /\b(flirt\w*|anflirten|flirty)\b/i;
 export function resetFlirtyAsked(): void {
   flirtyAsked.clear();
 }
@@ -410,7 +413,10 @@ export async function askJulia(
   const flirty = flirtyAllowed(flirtyCtx) && style.flirty !== 'aus';
   // Fehlt nur die eigene Zustimmung → einmal per Knopf fragen (nicht öfter als alle 30 Tage)
   const askKey = `${input.guild.id}:${input.member.id}`;
-  const offerFlirty = style.flirty !== 'aus' && shouldOfferFlirtyConsent(flirtyCtx) && Date.now() - (flirtyAsked.get(askKey) ?? 0) > ASK_AGAIN_MS;
+  const askGap = WANTS_FLIRT.test(ownText) ? ASK_AGAIN_WANTED_MS : ASK_AGAIN_MS;
+  const offerFlirty = style.flirty !== 'aus' && shouldOfferFlirtyConsent(flirtyCtx) && Date.now() - (flirtyAsked.get(askKey) ?? 0) > askGap;
+  // Was fehlt noch? Julia erklärt das (statt nach dem Alter zu fragen) – „noch nicht zugestimmt“ übernimmt der Knopf
+  const flirtyMissing = flirty || style.flirty === 'aus' || !config.flirty.enabled ? [] : flirtyBlockers(flirtyCtx).filter((b) => b !== 'disabled').map((b) => (b === 'noConsent' ? (offerFlirty ? 'noch nicht zugestimmt – der Knopf dafür kommt gleich unter deiner Antwort' : 'noch nicht zugestimmt – das geht mit /julia flirty an') : t(locale, `julia.flirty.b.${b}` as TranslationKey)));
   if (offerFlirty) {
     flirtyAsked.set(askKey, Date.now());
     if (flirtyAsked.size > 5000) for (const [k, at] of flirtyAsked) if (Date.now() - at > ASK_AGAIN_MS) flirtyAsked.delete(k);
@@ -439,6 +445,7 @@ export async function askJulia(
     dashboard,
     simple: locale === 'dummies',
     server,
+    flirtyMissing,
   });
   try {
     const done = await complete(bot, input.guild.id, config, mode?.model || config.model, system, messages, mode?.ollamaModel);
@@ -947,7 +954,6 @@ const juliaCommand: SlashCommand = {
         return void (await ephemeral(t(locale, 'julia.flirty.underage')));
       }
       if (!member.roles.cache.has(config.flirty.adultRoleId)) return void (await ephemeral(t(locale, 'julia.flirty.needRole', { role: `<@&${config.flirty.adultRoleId}>` })));
-      if (age === null) return void (await ephemeral(t(locale, 'julia.cmd.age')));
       await updateProfile(bot, member, { flirtyOptIn: true });
       return void (await ephemeral(t(locale, 'julia.flirty.on')));
     }

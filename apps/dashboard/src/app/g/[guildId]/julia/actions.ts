@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { clearSettings, loadGuildSecrets, saveGuildSecret, saveSettings } from '@moin/db';
-import { DEFAULT_TTS_URL, juliaVoiceSchema, synthesizeSpeech, type VoiceFetch, JULIA_TOOLS, juliaModeSchema, addRuler, COMPAT_PROVIDERS, isCompatProvider, DEFAULT_PERSONA, parseRoyal, removeRuler, juliaRoyalSchema, formatUsd, juliaConfigSchema, ollamaEndpointSchema, parseJuliaConfig, parseOllamaEndpoints, usageMonth, type OllamaEndpoint } from '@moin/shared';
+import { FLIRTY_CHANNEL_NAME, FLIRTY_PANEL_NAME, FLIRTY_PANEL_TEXT, flirtyChannelOverwrites, planFlirtySetup, rolePanelSchema, type AutoExistingChannel, DEFAULT_TTS_URL, juliaVoiceSchema, synthesizeSpeech, type VoiceFetch, JULIA_TOOLS, juliaModeSchema, addRuler, COMPAT_PROVIDERS, isCompatProvider, DEFAULT_PERSONA, parseRoyal, removeRuler, juliaRoyalSchema, formatUsd, juliaConfigSchema, ollamaEndpointSchema, parseJuliaConfig, parseOllamaEndpoints, usageMonth, type OllamaEndpoint } from '@moin/shared';
 import { requireGuildAccess } from '@/lib/access';
 import { appSettings, invalidateSettings } from '@/lib/config';
 import { db } from '@/lib/db';
@@ -10,6 +10,10 @@ import { checkCompat, checkOllama, testJulia } from '@/lib/julia';
 import { formBool, formIds, formString, getModuleRow, saveModuleConfig } from '@/lib/modules';
 import { getSession } from '@/lib/session';
 import { checkAnthropic } from '@/lib/validate';
+import { createAutoChannel } from '@/lib/auto-channel';
+import { DEMO_GUILD_ID } from '@/lib/demo';
+import { botRest, botUserId } from '@/lib/discord';
+import { cacheDel, cacheSet, publishConfig } from '@/lib/redis';
 import type { ActionResult } from '../actions';
 
 function jsonField(form: FormData, key: string): unknown {
@@ -558,4 +562,96 @@ export async function setJuliaVoiceAccessAuto(guildId: string, on: boolean): Pro
   const delivered = await saveModuleConfig(guildId, 'julia', { ...current, voiceAccessAuto: on }, session.userId);
   revalidatePath(`/g/${guildId}/julia`);
   return { ok: true, message: on ? `Neue Sprachkanäle werden automatisch freigegeben${delivered ? '' : ' (nach dem Neustart des Bots)'}.` : 'Automatik aus.' };
+}
+
+/** Modul einschalten, falls es aus ist (Panel-Knöpfe gehen nur mit aktivem Modul) */
+async function ensureModuleOn(guildId: string, moduleId: string, userId: string): Promise<boolean> {
+  const row = await getModuleRow(guildId, moduleId);
+  if (row.enabled) return false;
+  await db().guildModule.upsert({
+    where: { guildId_moduleId: { guildId, moduleId } },
+    create: { guildId, moduleId, enabled: true, updatedBy: userId },
+    update: { enabled: true, updatedBy: userId },
+  });
+  await publishConfig({ type: 'module', guildId, moduleId, enabled: true });
+  return true;
+}
+
+/**
+ * Flirt-Ton per Knopf (0.86.1, Wunsch Philip): legt die 18+-Rolle, den altersbeschränkten Kanal #flirt-ecke
+ * (nur für die Rolle), ein Panel zum Abholen der Rolle in #rollen an und schaltet alles in Julia ein.
+ * Vorhandenes (Rolle, Kanal, Panel) wird übernommen und richtig eingestellt. Die eigene Zustimmung jeder
+ * Person bleibt – die fragt Julia beim ersten Mal selbst per Knopf ab.
+ */
+export async function setupFlirty(guildId: string): Promise<ActionResult> {
+  const { session, canEdit } = await requireGuildAccess(guildId);
+  if (!canEdit) return { ok: false, message: 'Nur Owner und Admins.' };
+  const current = parseJuliaConfig((await getModuleRow(guildId, 'julia')).config);
+  const done: string[] = [];
+  let roleId: string;
+  let channelId: string;
+  try {
+    if (guildId === DEMO_GUILD_ID) {
+      // Demo: eine vorhandene Demo-Rolle steht für „🔞 18+“, damit das Formular sie anzeigen kann
+      roleId = current.flirty.adultRoleId || '100000000000000015';
+      channelId = `9${Date.now()}`.padEnd(18, '0').slice(0, 18);
+      done.push('Rolle „🔞 18+“', `Kanal #${FLIRTY_CHANNEL_NAME} (altersbeschränkt, nur 18+)`);
+    } else {
+      const reason = `Flirt-Ton per Knopf (${session.username})`.slice(0, 200);
+      const [roles, channels, botId] = await Promise.all([
+        botRest<{ id: string; name: string; managed?: boolean }[]>('GET', `/guilds/${guildId}/roles`),
+        botRest<AutoExistingChannel[]>('GET', `/guilds/${guildId}/channels`),
+        botUserId(),
+      ]);
+      const plan = planFlirtySetup({ currentRoleId: current.flirty.adultRoleId, roles: roles ?? [], channels: channels ?? [] });
+      if ('id' in plan.role) {
+        roleId = plan.role.id;
+        done.push(`Rolle „${roles?.find((r) => r.id === roleId)?.name ?? '18+'}“ übernommen`);
+      } else {
+        roleId = (await botRest<{ id: string }>('POST', `/guilds/${guildId}/roles`, plan.role.create, reason))!.id;
+        done.push('Rolle „🔞 18+“ angelegt');
+      }
+      const categoryId = 'id' in plan.category ? plan.category.id : (await botRest<{ id: string }>('POST', `/guilds/${guildId}/channels`, plan.category.create, reason))!.id;
+      const overwrites = flirtyChannelOverwrites(guildId, botId, roleId);
+      const topic = 'Hier flirtet Julia – nur ab 18, verspielt und nie explizit. Erst zustimmen, dann geht’s los 😉';
+      if ('id' in plan.channel) {
+        channelId = plan.channel.id;
+        await botRest('PATCH', `/channels/${channelId}`, { nsfw: true, permission_overwrites: overwrites, topic }, reason);
+        done.push(`Kanal #${FLIRTY_CHANNEL_NAME} übernommen und eingestellt`);
+      } else {
+        channelId = (await botRest<{ id: string }>('POST', `/guilds/${guildId}/channels`, { name: FLIRTY_CHANNEL_NAME, type: 0, nsfw: true, parent_id: categoryId, topic, permission_overwrites: overwrites }, reason))!.id;
+        done.push(`Kanal #${FLIRTY_CHANNEL_NAME} angelegt (altersbeschränkt, nur 18+)`);
+      }
+      await Promise.all([cacheSet(`moin:dash:channels:${guildId}`, null, 1), cacheDel(`moin:dash:roles:${guildId}`), cacheDel(`moin:dash:rawroles:${guildId}`)].map((p) => p.catch(() => undefined)));
+    }
+
+    // Panel „18+-Rolle abholen“ in #rollen
+    const panelChannel = await createAutoChannel(guildId, 'rolePanel', session.username);
+    const data = rolePanelSchema.parse({
+      name: FLIRTY_PANEL_NAME,
+      channelId: panelChannel.id,
+      style: 'buttons',
+      mode: 'multi',
+      template: { embed: { title: FLIRTY_PANEL_TEXT.title, description: FLIRTY_PANEL_TEXT.description, color: '#ec4899' } },
+      roles: [{ roleId, label: 'Ich bin 18+', emoji: '🔞', description: `Schaltet #${FLIRTY_CHANNEL_NAME} frei` }],
+    });
+    const existingPanel = await db().rolePanel.findFirst({ where: { guildId, name: FLIRTY_PANEL_NAME } });
+    const panelId = existingPanel
+      ? (await db().rolePanel.update({ where: { id: existingPanel.id }, data: { channelId: panelChannel.id, data } })).id
+      : (await db().rolePanel.create({ data: { guildId, name: FLIRTY_PANEL_NAME, channelId: panelChannel.id, data } })).id;
+    if (await ensureModuleOn(guildId, 'willkommen', session.userId)) done.push('Modul „Willkommen & Rollen“ eingeschaltet');
+    await publishConfig({ type: 'module-action', guildId, moduleId: 'willkommen', action: `panel:${panelId}`, by: session.userId });
+    done.push(`Knopf „Ich bin 18+“ in #${panelChannel.name}`);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Einrichten fehlgeschlagen.';
+    return { ok: false, message: `${msg}${done.length ? ` (schon erledigt: ${done.join(', ')})` : ''} – der Bot braucht „Rollen verwalten“ und „Kanäle verwalten“.` };
+  }
+
+  // Julia: Flirt-Ton an, Rolle eintragen, im Flirt-Kanal auf jede Nachricht antworten
+  const chatChannelIds = current.chatChannelIds.includes(channelId) ? current.chatChannelIds : [...current.chatChannelIds, channelId].slice(-20);
+  await saveModuleConfig(guildId, 'julia', { ...current, flirty: { enabled: true, adultRoleId: roleId }, chatChannelIds }, session.userId);
+  if (await ensureModuleOn(guildId, 'julia', session.userId)) done.push('Julia eingeschaltet');
+  done.push('Flirt-Ton in Julia eingeschaltet');
+  revalidatePath(`/g/${guildId}/julia`);
+  return { ok: true, message: `Fertig: ${done.join(' · ')}. Jede Person stimmt beim ersten Mal selbst per Knopf zu – das geht nur persönlich.` };
 }

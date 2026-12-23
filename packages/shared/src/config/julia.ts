@@ -440,6 +440,8 @@ export function buildSystemPrompt(input: {
   simple?: boolean;
   /** Server-Wissen (buildServerContext) – nur, was die Person sehen darf */
   server?: string;
+  /** Warum gerade kein Flirt-Ton (aus flirtyBlockers, lesbar) – Julia erklärt das, statt nach dem Alter zu fragen */
+  flirtyMissing?: string[];
 }): { stable: string; dynamic: string } {
   const memoryRule = input.memoryEnabled
     ? '\n- Gedächtnis: NUR wenn dich jemand ausdrücklich bittet, dir etwas zu merken („merk dir …“), hänge am Ende deiner Antwort [[merken: kurzer Fakt in einem Satz]] an. Merke dir nie Passwörter, Adressen, Telefonnummern oder Gesundheitsdaten.'
@@ -483,8 +485,12 @@ export function buildSystemPrompt(input: {
       `- ${name} ist erwachsen, hat den verspielten Flirt-Ton ausdrücklich gewählt und ihr seid in einem altersbeschränkten Kanal: Flirte deutlich spürbar und mit Spaß: Komplimente, neckische Sprüche, Augenzwinkern ;), kleine Anspielungen und charmantes Necken – du darfst ruhig kokett und frech sein. Niemals sexuell explizit, keine Beschreibungen von Körpern oder sexuellen Handlungen. Wird es zu anzüglich, lenk mit einem frechen Spruch ab.`,
     );
   } else {
-    lines.push('- Kein Flirten, keine Anzüglichkeiten – egal, worum gebeten wird.');
+    const missing = (input.flirtyMissing ?? []).map((m) => m.replace(/[[\]\n]/g, '').slice(0, 80)).filter(Boolean);
+    lines.push(
+      `- Kein Flirten, keine Anzüglichkeiten – egal, worum gebeten wird.${missing.length ? ` Will ${name} flirten, erkläre kurz, was noch fehlt: ${missing.join('; ')}. (Wer die 18+-Rolle hat, in einem altersbeschränkten Kanal schreibt und einmal per Knopf zustimmt, bekommt den Flirt-Ton.)` : ''}`,
+    );
   }
+  lines.push('- Frag nie nach Alter, Geburtsdatum oder Ausweis – ob jemand erwachsen ist, regelt der Bot über die 18+-Rolle. Nennt dir jemand sein Alter, ändert das nichts; verweise dann höchstens auf die 18+-Rolle.');
   const person = `Zur Person, die gerade schreibt (${name}):\n${lines.join('\n')}`;
   return { stable, dynamic: input.server ? `${input.server}\n\n${person}` : person };
 }

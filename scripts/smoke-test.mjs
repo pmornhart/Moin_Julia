@@ -825,6 +825,11 @@ check(!(await skActivity.isChecked()), 'Julia: „Andere Kanäle mitlesen“ lä
 await skActivity.click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
+// 0.86.1: Flirt-Ton per Knopf komplett einrichten
+await page.getByTestId('flirty-setup').getByRole('button', { name: /Flirt-Ton (komplett|neu) einrichten/ }).click();
+await page.waitForURL(/flirty=/);
+check(await page.getByTestId('flirty-setup').getByText(/^Fertig:.*Ich bin 18\+/).waitFor().then(() => true, () => false), 'Julia: Flirt-Ton per Knopf eingerichtet (Rolle, Kanal, Panel)');
+check(await page.getByRole('switch', { name: 'Flirt-Ton erlauben' }).isChecked(), 'Julia: Flirt-Ton danach eingeschaltet');
 check(
   (await page.getByRole('list', { name: 'Flirt-Ton Voraussetzungen' }).getByText(/Zustimmungen: \d+/).count()) === 1,
   'Flirt-Ton: Checkliste mit Voraussetzungen und Zustimmungen sichtbar',
