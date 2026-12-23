@@ -129,3 +129,4 @@ Jede Phase und jedes Modul bekommt eine eigene Datei. Die Dashboard-Screenshots 
 | Logging-Auswahl 0.85.0 | 20.12.2026 | Einzelne Log-Ereignisse an/aus, Rollen und Mitglieder ausnehmen, ignorierte Kanäle auch für Sprachkanäle | [Bild](img/103-logging-auswahl.png) | [103-logging-auswahl.md](103-logging-auswahl.md) |
 | Level-Kanäle 0.85.1 | 20.12.2026 | 🔓 Pro Level Text-Chat + Sprachkanal, nur ab dem Level sichtbar; Level-Rollen wieder schlicht „Level N“ | – | – |
 | Pakete 0.85.2 | 21.12.2026 | Abhängigkeiten aktualisiert (Issues #1, #14), opusscript bleibt 0.0.8 | – | – |
+| Server-Wissen 0.86.0 | 23.12.2026 | 🧠 Julia kennt den ganzen Server (Streams, Kanäle, Aktivität), verrät nur, was die Person sehen darf; Claude Haiku 5.5 | [Bild](img/104-server-wissen.png) | [104-server-wissen.md](104-server-wissen.md) |

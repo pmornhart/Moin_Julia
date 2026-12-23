@@ -63,7 +63,7 @@ describe('Julia im Bot', () => {
 
   it('antwortet und bucht die Kosten', async () => {
     vi.mocked(providers.claudeComplete).mockResolvedValue(reply('Moin Anna! ⚓'));
-    const w = world({});
+    const w = world({ model: 'claude-haiku-4-5' });
     const out = await askJulia(w.bot, { guild: w.guild as never, member: w.member as never, channel, history, quietWhenLimited: false });
     expect(out).toEqual({ kind: 'reply', parts: ['Moin Anna! ⚓'] });
     // Haiku: 1000 Input × 1 $ + 100 Output × 5 $ pro Mio. = 1.500 Mikro-Dollar
@@ -84,7 +84,7 @@ describe('Julia im Bot', () => {
 
   it('warnt einmal im Log-Kanal, wenn die Warnschwelle erreicht ist', async () => {
     vi.mocked(providers.claudeComplete).mockResolvedValue(reply('ok', { input: 0, output: 30_000, cacheRead: 0, cacheWrite: 0 })); // 0,15 $
-    const w = world({ monthlyBudgetUsd: 1, warnAtPercent: 80, userCooldownSeconds: 0 }, 700_000);
+    const w = world({ model: 'claude-haiku-4-5', monthlyBudgetUsd: 1, warnAtPercent: 80, userCooldownSeconds: 0 }, 700_000);
     await askJulia(w.bot, { guild: w.guild as never, member: w.member as never, channel, history, quietWhenLimited: false });
     expect(w.log.send).toHaveBeenCalledTimes(1);
     expect(w.log.send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('85 %') }));

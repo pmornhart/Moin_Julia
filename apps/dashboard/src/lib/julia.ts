@@ -29,6 +29,7 @@ import {
   type JuliaConfig,
   type JuliaMode,
   type OllamaEndpoint,
+  claudeEffort,
 } from '@moin/shared';
 import { appSettings } from './config';
 import { db } from './db';
@@ -129,13 +130,13 @@ export async function testJulia(
     const client = new Anthropic({ apiKey: anthropicKey, maxRetries: 1, timeout: 45_000 });
     const response = await client.messages.create({
       model: config.model,
-      max_tokens: 2048,
+      max_tokens: 4096,
       system: [
         { type: 'text', text: prompt.stable, cache_control: { type: 'ephemeral' } },
         { type: 'text', text: prompt.dynamic },
       ],
       messages,
-      ...(config.model === 'claude-haiku-4-5' ? {} : { output_config: { effort: 'low' as const } }),
+      ...(claudeEffort(config.model) ? { output_config: { effort: claudeEffort(config.model)! } } : {}),
     });
     const text = response.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')

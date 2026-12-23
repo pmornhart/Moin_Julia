@@ -122,7 +122,7 @@ describe('Antworten', () => {
   });
   it('Standardwerte', () => {
     const c = parseJuliaConfig({});
-    expect(c).toMatchObject({ provider: 'anthropic', model: 'claude-haiku-4-5', monthlyBudgetUsd: 5, respondToMentions: true });
+    expect(c).toMatchObject({ provider: 'anthropic', model: 'claude-haiku-5-5', monthlyBudgetUsd: 5, respondToMentions: true });
   });
 });
 

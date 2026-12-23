@@ -305,6 +305,28 @@ export function JuliaForm({
         </SectionCard>
 
         <SectionCard
+          title="🧠 Server-Wissen"
+          description="Julia kennt den ganzen Server: Kanäle, Rollen, wer im Sprachkanal ist, Events, ob und wann ihr live wart und was gerade in anderen Kanälen los ist. Sie bekommt pro Frage aber nur, was die fragende Person selbst sehen darf – Team-Kanäle und Moderations-Fälle nur fürs Team."
+        >
+          <input type="hidden" name="serverKnowledge.present" value="1" />
+          <ToggleRow name="serverKnowledge.enabled" label="Server-Wissen an" description="Überblick über Server, Kanäle, Rollen, Streams und Events in jeder Antwort." defaultChecked={config.serverKnowledge.enabled} />
+          <ToggleRow
+            name="serverKnowledge.activity"
+            label="Andere Kanäle mitlesen"
+            description="Julia merkt sich die Nachrichten der letzten 24 Stunden (höchstens 300) aus allen Kanälen – ohne 18+-Kanäle und private Threads."
+            defaultChecked={config.serverKnowledge.activity}
+          />
+          <div className="grid gap-1.5 text-sm">
+            <span className="font-semibold">Diese Kanäle (oder Kategorien) liest Julia nie mit</span>
+            <ChipPicker
+              name="serverKnowledge.excludedChannelIds"
+              options={channels.filter((c) => c.type === 0 || c.type === 5 || c.type === 4 || c.type === 15).map((c) => ({ id: c.id, label: c.type === 4 ? `📁 ${c.name}` : `# ${c.name}` }))}
+              selected={config.serverKnowledge.excludedChannelIds}
+            />
+          </div>
+        </SectionCard>
+
+        <SectionCard
           title="😉 Flirt-Ton (nur Erwachsene)"
           description="Verspielt-charmant, nie explizit. Der Bot prüft vor jeder Antwort selbst: Rolle + altersbeschränkter Kanal + eigenes Opt-in (/julia flirty an) + keine Alters-Sperre. Wer ein Alter unter 18 angibt, wird dauerhaft gesperrt."
         >

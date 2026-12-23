@@ -328,6 +328,8 @@ async function endLive(bot: BotContext, feed: Feed): Promise<void> {
     if (live.game) embed.addFields({ name: t(locale, 'alerts.game'), value: live.game.slice(0, 200), inline: true });
     await message.edit({ content: t(locale, 'alerts.wasLive', { streamer: `**${name}**` }), embeds: feed.data.embed ? [embed] : [], allowedMentions: { parse: [] } }).catch(() => undefined);
   }
+  // Für Julias Server-Wissen: „wann war X zuletzt live?“ (0.86.0)
+  feed.state.lastLive = { startedAt: live.startedAt, endedAt: new Date().toISOString(), title: live.title, game: live.game };
   feed.state.live = null;
   await refreshManaged(feed);
 }

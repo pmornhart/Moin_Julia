@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.85.2** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.86.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
-- Julia: Claude per API-Schlüssel oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`).
+- Julia: Claude per API-Schlüssel (Philip nutzt seit 23.12. wieder Claude; Standard Haiku 5.5) oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`). Seit 0.86.0 Server-Wissen (sieht den ganzen Server, verrät nur, was die fragende Person sehen darf).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.85.2): Unit 619 (shared 271, bot 341, db 7), Klick 301/301.
+- Tests laut letztem Stand (0.86.0): Unit 631 (shared 278, bot 346, db 7), Klick 303/303.
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-23: 0.86.0 Julia kennt den ganzen Server (Streams/zuletzt live, Kanäle, Sprachkanäle, Events, Aktivität 24 h), nur was die Person sehen darf, Mod-Fälle nur fürs Team; Claude Haiku 5.5 – Wunsch Philip
 - 2026-12-21: 0.85.2 Pakete aktualisiert (Issues #1, #14): discord.js 14.28.1, Next.js 16.5.3, Claude-SDK 1.23, TypeScript 7.1 u. a.
 - 2026-12-20: 0.85.1 Level-Kanäle per Knopf (pro Level Text-Chat + Sprachkanal, nur ab dem Level sichtbar), Level-Rollen wieder schlicht „Level N“ – Rückmeldung Philip
 - 2026-12-20: 0.85.0 Logging genauer auswählen (einzelne Ereignisse, Rollen/Mitglieder ausnehmen) – Wunsch Philip
@@ -44,6 +45,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
+- Philip: nach dem Update auf 0.86.0 unter Julia das Modell auf **Claude Haiku 5.5** stellen (gespeicherte Server behalten ihr altes Modell) und Server-Wissen testen: „War ich gestern live?“, „Was ist gerade los?“, als Mitglied nach Mod-Fällen fragen. „Zuletzt live“ kennt Julia erst ab dem ersten Stream-Ende nach dem Update.
 - Keine offenen Wünsche. Philip: „🔓 Level-Kanäle erstellen“ (0.85.1) testen (Bot braucht „Kanäle verwalten“ + „Rollen verwalten“) und Logging-Auswahl (0.85.0) ansehen.
 - Philip: Julia im Sprach-Chat testen (0.84.2) – kommt die Antwort jetzt schnell, bleibt „schreibt …“ sichtbar?
 - Keine offenen Wünsche in der Liste. Philip: Spam-Sperre (0.82.0) und „✨ Erstellen“ (0.83.0) testen (Bot braucht „Kanäle verwalten“ + „Server verwalten“).

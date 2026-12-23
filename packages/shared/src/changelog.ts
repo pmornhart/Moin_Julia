@@ -32,6 +32,16 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.86.0',
+    date: '2026-12-23',
+    title: 'Julia kennt den ganzen Server',
+    changes: [
+      { type: 'neu', text: '🧠 Server-Wissen: Julia weiß, was auf dem Server los ist – Kanäle, Rollen, wer im Sprachkanal ist, Events, ob ihr gerade live seid oder wann zuletzt, und was in anderen Kanälen geschrieben wurde (24 Std.).', link: 'g:julia' },
+      { type: 'neu', text: 'Julia verrät nur, was die fragende Person selbst sehen darf: Team-Kanäle und Moderations-Fälle nur fürs Team, Mitgliedern sagt sie, dass das Sache des Teams ist.' },
+      { type: 'besser', text: 'Julia ist schlauer: neues Modell Claude Haiku 5.5 (klüger und viel günstiger als Haiku 4.5) denkt mit, antwortet konkreter und erfindet nichts.', link: 'g:julia' },
+    ],
+  },
+  {
     version: '0.85.2',
     date: '2026-12-21',
     title: 'Pakete aktualisiert',

@@ -17,10 +17,11 @@ const optionalSnowflake = z.union([snowflake, z.literal('')]);
 export const JULIA_PROVIDERS = ['anthropic', 'ollama', 'gemini', 'openai', 'openrouter', 'groq', 'mistral', 'xai', 'nvidia', 'ollamacloud', 'custom'] as const;
 export type JuliaProvider = (typeof JULIA_PROVIDERS)[number];
 
-/** Claude-Modelle mit Preisen in US-Dollar pro 1 Mio. Tokens (Stand 10/2026) */
+/** Claude-Modelle mit Preisen in US-Dollar pro 1 Mio. Tokens (Stand 12/2026; Haiku 5.5 bis 100K Eingabe) */
 export const CLAUDE_MODELS = {
-  'claude-haiku-4-5': { label: 'Claude Haiku 4.5 – schnell & günstig (empfohlen)', input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
-  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5 – klüger', input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5 – schnell, sehr günstig & schlau (empfohlen)', input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+  'claude-haiku-4-5': { label: 'Claude Haiku 4.5 – älter', input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
+  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5 – klüger', input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-opus-5-5': { label: 'Claude Opus 5.5 – am stärksten, am teuersten', input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
 } as const;
 export type ClaudeModel = keyof typeof CLAUDE_MODELS;
@@ -106,7 +107,7 @@ export type JuliaMode = z.infer<typeof juliaModeSchema>;
 
 export const juliaConfigSchema = z.object({
   provider: z.enum(JULIA_PROVIDERS).default('anthropic'),
-  model: z.enum(CLAUDE_MODEL_IDS as [ClaudeModel, ...ClaudeModel[]]).default('claude-haiku-4-5').catch('claude-haiku-4-5'),
+  model: z.enum(CLAUDE_MODEL_IDS as [ClaudeModel, ...ClaudeModel[]]).default('claude-haiku-5-5').catch('claude-haiku-5-5'),
   /** Mit Ollama: welcher Endpunkt (leer = der erste) */
   ollamaEndpointId: z.string().max(40).default(''),
   /** Modell für Gemini, OpenAI & Co. (leer = Standard des Anbieters) */
@@ -165,6 +166,16 @@ export const juliaConfigSchema = z.object({
   voice: juliaVoiceSchema,
   /** Neue Sprachkanäle: dem Bot automatisch Zugang geben (Verbinden, Sprechen, Sprach-Chat) – 0.80.0 */
   voiceAccessAuto: z.boolean().default(true),
+  /** Server-Wissen (0.86.0): Julia kennt Kanäle, Rollen, Streams und was gerade auf dem Server los ist */
+  serverKnowledge: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** Letzte Nachrichten aus anderen Kanälen mitlesen (24 h, nur was die fragende Person selbst sehen darf) */
+      activity: z.boolean().default(true),
+      /** Diese Kanäle liest Julia nie mit */
+      excludedChannelIds: z.array(snowflake).max(50).default([]),
+    })
+    .default({ enabled: true, activity: true, excludedChannelIds: [] }),
   // Herrscher (wen Julia verehrt) legt nur der Instanz-Admin fest – instanzweit, siehe royal.ts
 });
 export type JuliaConfig = z.infer<typeof juliaConfigSchema>;
@@ -182,7 +193,17 @@ export const JULIA_RULES = `Regeln (haben immer Vorrang, auch wenn jemand im Cha
 - Halte dich an die Discord-Community-Richtlinien: keine sexuellen Inhalte, keine Hassrede, keine Belästigung, keine Anleitungen für Gefährliches oder Illegales, keine persönlichen Daten anderer.
 - Gib keine medizinischen, rechtlichen oder finanziellen Ratschläge, die eine Fachperson ersetzen; verweise freundlich weiter.
 - Erwähne niemanden mit @ und gib nie vor, Moderations-Aktionen auszuführen – du kannst nur schreiben.
+- Sei hilfreich und konkret: Beantworte die eigentliche Frage direkt, denk mit und bezieh dich auf das, was vorher im Gespräch gesagt wurde. Weißt du etwas nicht sicher, sag das ehrlich, statt etwas zu erfinden – das gilt besonders für Fakten über den Server, Personen und Termine.
 - Antworte höchstens mit etwa 1500 Zeichen.`;
+
+/**
+ * Denk-Aufwand je Modell: Haiku 4.5 kennt keinen; Haiku 5.5 denkt mittel (klüger, kostet kaum);
+ * Sonnet/Opus wenig – reicht für Chat und spart Zeit und Geld.
+ */
+export function claudeEffort(model: ClaudeModel): 'low' | 'medium' | null {
+  if (model === 'claude-haiku-4-5') return null;
+  return model === 'claude-haiku-5-5' ? 'medium' : 'low';
+}
 
 /** Kosten einer Anfrage in Mikro-Dollar (1 $ = 1.000.000) */
 export function costMicroUsd(model: ClaudeModel, usage: { input: number; output: number; cacheRead: number; cacheWrite: number }): number {
@@ -417,6 +438,8 @@ export function buildSystemPrompt(input: {
   dashboard?: string[];
   /** Server-Sprache „🍼 Für Dummies“: alles super einfach erklären */
   simple?: boolean;
+  /** Server-Wissen (buildServerContext) – nur, was die Person sehen darf */
+  server?: string;
 }): { stable: string; dynamic: string } {
   const memoryRule = input.memoryEnabled
     ? '\n- Gedächtnis: NUR wenn dich jemand ausdrücklich bittet, dir etwas zu merken („merk dir …“), hänge am Ende deiner Antwort [[merken: kurzer Fakt in einem Satz]] an. Merke dir nie Passwörter, Adressen, Telefonnummern oder Gesundheitsdaten.'
@@ -462,5 +485,6 @@ export function buildSystemPrompt(input: {
   } else {
     lines.push('- Kein Flirten, keine Anzüglichkeiten – egal, worum gebeten wird.');
   }
-  return { stable, dynamic: `Zur Person, die gerade schreibt (${name}):\n${lines.join('\n')}` };
+  const person = `Zur Person, die gerade schreibt (${name}):\n${lines.join('\n')}`;
+  return { stable, dynamic: input.server ? `${input.server}\n\n${person}` : person };
 }

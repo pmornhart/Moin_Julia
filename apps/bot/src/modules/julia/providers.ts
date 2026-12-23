@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { compatChat, CompatError, ollamaChat, OllamaError, type ClaudeModel, type FetchLike, type OllamaEndpoint } from '@moin/shared';
+import { claudeEffort, compatChat, CompatError, ollamaChat, OllamaError, type ClaudeModel, type FetchLike, type OllamaEndpoint } from '@moin/shared';
 
 /**
  * KI-Anbieter für Julia. Beide liefern Text + Verbrauch; Fehler werden als JuliaError mit Art geworfen,
@@ -46,6 +46,11 @@ function anthropicClient(apiKey: string): Anthropic {
   return client;
 }
 
+function effortOption(model: ClaudeModel): { output_config?: { effort: 'low' | 'medium' } } {
+  const effort = claudeEffort(model);
+  return effort ? { output_config: { effort } } : {};
+}
+
 export async function claudeComplete(
   opts: { apiKey: string; model: ClaudeModel; system: SystemPrompt; messages: ChatMessage[] },
   client: AnthropicLike = anthropicClient(opts.apiKey),
@@ -53,15 +58,16 @@ export async function claudeComplete(
   try {
     const response = await client.messages.create({
       model: opts.model,
-      max_tokens: 2048,
+      // Platz fürs Mitdenken (zählt bei 5.5-Modellen mit) – die Antwort selbst bleibt kurz
+      max_tokens: 4096,
       // Feste Regeln + Persona vorne und gecacht – der wechselnde Chatverlauf kommt dahinter
       system: [
         { type: 'text', text: opts.system.stable, cache_control: { type: 'ephemeral' } },
         ...(opts.system.dynamic ? [{ type: 'text' as const, text: opts.system.dynamic }] : []),
       ],
       messages: opts.messages,
-      // Sonnet/Opus denken immer mit – für Chat reicht wenig Aufwand (spart Zeit und Geld)
-      ...(opts.model === 'claude-haiku-4-5' ? {} : { output_config: { effort: 'low' as const } }),
+      // Haiku 5.5 denkt mittel (klüger, kaum teurer), Sonnet/Opus wenig, Haiku 4.5 gar nicht
+      ...effortOption(opts.model),
     });
     const text = response.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')

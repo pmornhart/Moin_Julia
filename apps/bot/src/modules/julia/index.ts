@@ -69,6 +69,7 @@ import { applySetting, canConfigure, isSensitiveSetting, onUndoButton, settingRe
 import { conversationIn, forceStopAllConversations, startConversation, stopAllConversations } from './conversation.js';
 import { speak } from './voice.js';
 import { HedgeTimeout, hedged } from './hedge.js';
+import { gatherServerContext, recordActivity } from './server-context.js';
 import { activeMode, canSwitchMode, modeState, factsOf, getProfile, modeList, profileView, rememberFacts, switchMode, updateProfile } from './profile.js';
 import { claudeComplete, compatComplete, JuliaError, ollamaComplete, type ChatMessage, type Completion, type SystemPrompt } from './providers.js';
 
@@ -421,6 +422,7 @@ export async function askJulia(
   const canConf = canConfigure(input.guild, input.member, instanceOwnerId);
   const dashboard = wantsDashboardHelp(ownText) ? [dashboardGuide(settings?.dashboardUrl, input.guild.id), ...(canConf ? [settingsToolPrompt(await settingsCatalog(bot, input.guild.id))] : [])] : [];
   const targets = input.targets ?? [];
+  const server = await gatherServerContext(bot, input.guild, input.member, input.channel.ids, config, instanceOwnerId);
   const system = buildSystemPrompt({
     serverName: input.guild.name,
     persona: mode?.persona ?? config.persona,
@@ -436,6 +438,7 @@ export async function askJulia(
     tools: { tools, targets, canAdmin },
     dashboard,
     simple: locale === 'dummies',
+    server,
   });
   try {
     const done = await complete(bot, input.guild.id, config, mode?.model || config.model, system, messages, mode?.ollamaModel);
@@ -513,6 +516,8 @@ async function onMessage(bot: BotContext, message: Message): Promise<void> {
   const botId = bot.client.user?.id;
   if (!botId) return;
   const config = await juliaConfig(bot, message.guildId);
+  // Server-Wissen: jede Nachricht kurz merken (auch außerhalb von Julias Kanälen) – Fehler stören nie
+  void recordActivity(bot, message, config).catch(() => undefined);
   const ids = channelIdsOf(message.channel);
   const inChat = ids.some((id) => config.chatChannelIds.includes(id));
   const mentioned = message.mentions.users.has(botId) || message.mentions.repliedUser?.id === botId;

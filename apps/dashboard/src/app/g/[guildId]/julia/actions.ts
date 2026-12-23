@@ -66,6 +66,13 @@ export async function saveJuliaSettings(guildId: string, form: FormData): Promis
     tools: form.has('tools.present')
       ? { enabled: formBool(form, 'tools.enabled'), allowed: form.getAll('tools.allowed').filter((v): v is (typeof JULIA_TOOLS)[number] => JULIA_TOOLS.includes(v as never)) }
       : current.tools,
+    serverKnowledge: form.has('serverKnowledge.present')
+      ? {
+          enabled: formBool(form, 'serverKnowledge.enabled'),
+          activity: formBool(form, 'serverKnowledge.activity'),
+          excludedChannelIds: formIds(form, 'serverKnowledge.excludedChannelIds'),
+        }
+      : current.serverKnowledge,
     insultGuard: form.has('insultGuard.present')
       ? {
           enabled: formBool(form, 'insultGuard.enabled'),

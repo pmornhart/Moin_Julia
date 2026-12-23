@@ -118,6 +118,16 @@ export const feedStateSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** Letzter beendeter Stream (für Julias Server-Wissen, 0.86.0) */
+  lastLive: z
+    .object({
+      startedAt: z.string(),
+      endedAt: z.string(),
+      title: z.string().default(''),
+      game: z.string().default(''),
+    })
+    .nullable()
+    .default(null),
 });
 export type FeedState = z.infer<typeof feedStateSchema>;
 

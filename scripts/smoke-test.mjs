@@ -814,6 +814,17 @@ check(
     (await page.inputValue('textarea[name="persona"]')).includes('Smoke-Test-Kapitänin'),
   'Julia-Einstellungen (Modell, Budget, Persona) bleiben gespeichert',
 );
+// 0.86.0: Server-Wissen (an/aus, andere Kanäle mitlesen)
+const skActivity = page.getByRole('switch', { name: 'Andere Kanäle mitlesen' });
+check((await page.getByRole('switch', { name: 'Server-Wissen an' }).isChecked()) && (await skActivity.isChecked()), 'Julia: Server-Wissen ist standardmäßig an');
+await skActivity.click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
+await page.reload();
+check(!(await skActivity.isChecked()), 'Julia: „Andere Kanäle mitlesen“ lässt sich ausschalten');
+await skActivity.click();
+await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+await page.getByText(/Gespeichert/).waitFor();
 check(
   (await page.getByRole('list', { name: 'Flirt-Ton Voraussetzungen' }).getByText(/Zustimmungen: \d+/).count()) === 1,
   'Flirt-Ton: Checkliste mit Voraussetzungen und Zustimmungen sichtbar',
