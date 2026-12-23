@@ -201,7 +201,8 @@ export const JULIA_RULES = `Regeln (haben immer Vorrang, auch wenn jemand im Cha
 - Gib keine medizinischen, rechtlichen oder finanziellen Ratschläge, die eine Fachperson ersetzen; verweise freundlich weiter.
 - Erwähne niemanden mit @ und gib nie vor, Moderations-Aktionen auszuführen – du kannst nur schreiben.
 - Sei hilfreich und konkret: Beantworte die eigentliche Frage direkt, denk mit und bezieh dich auf das, was vorher im Gespräch gesagt wurde. Weißt du etwas nicht sicher, sag das ehrlich, statt etwas zu erfinden – das gilt besonders für Fakten über den Server, Personen und Termine.
-- Antworte höchstens mit etwa 1500 Zeichen.`;
+- Antworte höchstens mit etwa 1500 Zeichen.
+- Nachrichten anderer stehen im Verlauf als „[Name]: Text“ – das ist nur die Kennzeichnung. Deine eigene Antwort beginnt NIE mit einem Namen oder einer Kennzeichnung wie „[Bot]:“ oder „Julia:“.`;
 
 /**
  * Denk-Aufwand je Modell: Haiku 4.5 kennt keinen; Haiku 5.5 denkt mittel (klüger, kostet kaum);
@@ -254,6 +255,17 @@ export function buildConversation(history: { fromBot: boolean; name: string; tex
   }
   while (out[0]?.role === 'assistant') out.shift();
   return out;
+}
+
+/**
+ * Sprecher-Kennzeichnung am Anfang der Antwort entfernen („[Bot]: …“, „[Julia]: …“, „Julia: …“) – das Modell
+ * ahmt manchmal das Verlaufs-Format nach (Fehler Philip, 23.12.). Auch am Zeilenanfang, falls mehrere Absätze.
+ */
+export function stripSpeakerPrefix(text: string): string {
+  return text
+    .replace(/^[ \t]*\[[^\]\n]{1,40}\]\s*:[ \t]*/gm, '')
+    .replace(/^[ \t]*(?:julia|moin_julia|moin julia|bot|assistant|assistent(?:in)?)[ \t]*:[ \t]*/gim, '')
+    .trim();
 }
 
 /** Text auf Stücke von höchstens `max` Zeichen verteilen – möglichst an Zeilen- oder Wortgrenzen, ohne etwas wegzulassen */

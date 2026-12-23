@@ -4,15 +4,16 @@
 Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang wie GalaxyBot) mit Web-Dashboard und der KI „Julia“, die auf dem Server mitredet. Läuft auf Proxmox (LXC als Standard, VM wählbar) oder mit Docker.
 
 ## Aktueller Stand
-- Version **0.87.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
+- Version **0.88.0** (Datei `VERSION`). Alle geplanten Module sind gebaut: Logging, Moderation, Server-Schutz (inkl. Spam-Sperre), Willkommen & Rollen, eigene Sprachkanäle, Tickets, Teams/Bewerbungen, Social Media (Twitch/YouTube/Kick), Level & XP, Community, Julia (KI-Chat), Statistiken, Musik, Owner-Bereich.
 - Dazu: Dashboard mit Einrichtungs-Assistent, Vorlagen/Sicherungen, GalaxyBot-Übernahme, Update-Knopf, Wartungsmodus, „🍼 Für Dummies“-Knopf, Befehls-Übersicht, Ränge-Baukasten/-Fixer, Mitglieder verwalten, Server kopieren, API-Kostenlimit (€ und $).
 - **Nur Discord-Bot** (seit 0.79.0, Wunsch Philip 17.12.): Streamer-Modus und Umschalter Discord/Chatbot wurden entfernt. Die DB-Tabellen dafür liegen ungenutzt in der Datenbank.
 - Julia: Claude per API-Schlüssel (Philip nutzt seit 23.12. wieder Claude; Standard Haiku 5.5) oder Ollama, weitere Anbieter (Gemini, kostenlos NVIDIA, OpenAI-kompatibel), Modi/Persona, Sprachausgabe (Piper, Stimme „Kerstin“) und Gespräch im Sprachkanal (`/julia gespraech`). Seit 0.86.0 Server-Wissen (sieht den ganzen Server, verrät nur, was die fragende Person sehen darf).
 - Live-Instanz von Philip: moinjulia.morncloud.de (HTTPS geprüft am 11.10.).
-- Tests laut letztem Stand (0.87.0): Unit 639 (shared 285, bot 347, db 7), Klick 307/307.
+- Tests laut letztem Stand (0.88.0): Unit 640 (shared 286, bot 347, db 7), Klick 310/310.
 - **MoinBeats** (eigenes Repo pmornhart/MoinBeats): eigenständige Musik-Webseite mit eigenem Twitch-/Kick-Chat-Bot, KI-DJ, Overlays. Die Anbindung in Moin_Julia ist seit 0.79.0 wieder weg.
 
 ## Zuletzt gemacht
+- 2026-12-23: 0.88.0 Dashboard aufgeräumt (Sprungleiste, zuklappbare Bereiche), Julia ohne „[Bot]:“ – Wunsch/Fehler Philip
 - 2026-12-23: 0.87.0 Julia stellt auch für Mods ein (freigegebene Bereiche), Kanäle/Rollen per Julia; Flirt-Ton nennt jeden Grund – Wunsch/Fehler Philip
 - 2026-12-23: 0.86.1 Flirt-Ton per Knopf (18+-Rolle, #flirt-ecke, Panel) und Fehler „Julia fragt ständig nach dem Alter“ behoben – Wunsch/Fehler Philip
 - 2026-12-23: 0.86.0 Julia kennt den ganzen Server (Streams/zuletzt live, Kanäle, Sprachkanäle, Events, Aktivität 24 h), nur was die Person sehen darf, Mod-Fälle nur fürs Team; Claude Haiku 5.5 – Wunsch Philip
@@ -47,7 +48,7 @@ Selbst gehosteter Discord-Bot für Streamer und Content Creator (Funktionsumfang
 - 2026-10-14: großer Ausbau (0.53–0.68), u. a. Bug-Hunting Runde 2 und 3
 
 ## Offen / Nächste Schritte
-- **Als Nächstes (FORTSCHRITT, Ende der Liste):** Dashboard schöner/aufgeräumter.
+- **Als Nächstes (FORTSCHRITT, Ende der Liste):** Julia mit echten Mod-Rechten (bannen, kicken …). Philip: Dashboard ansehen (0.88.0) – passt das Aufräumen so, oder soll noch etwas anders (Seitenleiste, Übersicht)?
 - Philip: Flirt-Ton erneut testen – in #flirt-ecke schreiben; sagt Julia „im Modus … ist Flirten ausgeschaltet“, im Dashboard unter Julia → Modi den Flirt-Ton des Modus auf „nach den Server-Regeln“ stellen. Als Mod „Julia, setz den Level-up-Kanal auf #…“ testen.
 - Philip: Julia → „🪄 Flirt-Ton komplett einrichten“, sich in #rollen „Ich bin 18+“ holen, in #flirt-ecke schreiben und einmal zustimmen.
 - Philip: nach dem Update auf 0.86.0 unter Julia das Modell auf **Claude Haiku 5.5** stellen (gespeicherte Server behalten ihr altes Modell) und Server-Wissen testen: „War ich gestern live?“, „Was ist gerade los?“, als Mitglied nach Mod-Fällen fragen. „Zuletzt live“ kennt Julia erst ab dem ersten Stream-Ende nach dem Update.

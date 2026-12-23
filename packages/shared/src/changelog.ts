@@ -32,6 +32,17 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = { neu: 'Neu', bess
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.88.0',
+    date: '2026-12-23',
+    title: 'Dashboard aufgeräumt',
+    changes: [
+      { type: 'neu', text: 'Lange Einstellungs-Seiten haben oben eine Sprungleiste („Springe zu …“), die beim Scrollen mitläuft und den aktuellen Bereich zeigt.' },
+      { type: 'neu', text: 'Jeder Bereich lässt sich zuklappen (Pfeil rechts oben) – oder alle auf einmal mit „Alle zuklappen“. Eingaben bleiben dabei erhalten.' },
+      { type: 'fix', text: 'Julia schreibt kein „[Bot]:“ mehr vor ihre Antworten.' },
+      { type: 'besser', text: 'Julia-Seite: Der Flirt-Knopf sitzt jetzt im Bereich „Flirt-Ton“, „Julia testen“ ohne leeren Platz.', link: 'g:julia' },
+    ],
+  },
+  {
     version: '0.87.0',
     date: '2026-12-23',
     title: 'Julia stellt auch für Mods ein',

@@ -297,3 +297,11 @@
 html:not(.expert) [data-advanced] {
   display: none;
 }
+
+/* 0.88.0: zuklappbare Bereiche – Sprungziel nicht unter der Sprungleiste verstecken */
+.section-card {
+  scroll-margin-top: 4.5rem;
+}
+.section-card:not([open]) {
+  @apply py-4;
+}

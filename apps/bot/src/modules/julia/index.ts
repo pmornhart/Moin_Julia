@@ -13,6 +13,7 @@ import {
   dashboardGuide,
   settingsToolPrompt,
   wantsDashboardHelp,
+  stripSpeakerPrefix,
   accessIncludes,
   compatBaseUrl,
   COMPAT_PROVIDERS,
@@ -465,7 +466,7 @@ export async function askJulia(
     const remembered = extractMemory(done.result.text);
     const { facts } = remembered;
     const extracted = extractActions(remembered.text);
-    const text = extracted.text;
+    const text = stripSpeakerPrefix(extracted.text);
     const targetIds = targets.map((x) => x.id);
     const toolOffered = canConf && dashboard.length > 1;
     const allowed = extracted.actions.filter((a) => actionAllowed(a, tools, targetIds, { canAdmin, canConfigure: toolOffered }) && (a.kind !== 'einstellung' || accessIncludes(access, a.moduleId)));

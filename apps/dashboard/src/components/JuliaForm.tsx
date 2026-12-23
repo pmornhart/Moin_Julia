@@ -19,7 +19,8 @@ import {
   NEVER_FOR_MODS,
   type JuliaConfig,
 } from '@moin/shared';
-import { askJuliaTest, loadProviderModels, saveJuliaSettings } from '@/app/g/[guildId]/julia/actions';
+import { askJuliaTest, loadProviderModels, saveJuliaSettings, setupFlirty } from '@/app/g/[guildId]/julia/actions';
+import { FlirtySetupButton } from './FlirtySetupButton';
 import type { ActionResult } from '@/app/g/[guildId]/actions';
 import type { ChannelOption } from '@/lib/discord';
 import { ChannelSelect } from './ChannelSelect';
@@ -348,6 +349,14 @@ export function JuliaForm({
           title="😉 Flirt-Ton (nur Erwachsene)"
           description="Verspielt-charmant, nie explizit. Der Bot prüft vor jeder Antwort selbst: Rolle + altersbeschränkter Kanal + eigenes Opt-in (/julia flirty an) + keine Alters-Sperre. Wer ein Alter unter 18 angibt, wird dauerhaft gesperrt."
         >
+          <div className="grid gap-2 rounded-xl border border-coral-500/30 bg-coral-500/5 p-4 text-sm" data-testid="flirty-setup">
+            <p className="text-fog-300">
+              <strong>Am einfachsten:</strong> ein Klick legt alles an – Rolle „🔞 18+“, den altersbeschränkten Kanal #flirt-ecke (nur mit der Rolle sichtbar), einen Knopf „Ich bin 18+“ in #rollen – und schaltet den Flirt-Ton ein. Vorhandenes wird übernommen.
+            </p>
+            <div>
+              <FlirtySetupButton label={config.flirty.enabled && config.flirty.adultRoleId ? '🪄 Flirt-Ton neu einrichten' : '🪄 Flirt-Ton komplett einrichten'} run={setupFlirty.bind(null, guildId)} disabled={!canEdit} />
+            </div>
+          </div>
           <ToggleRow name="flirty.enabled" label="Flirt-Ton erlauben" defaultChecked={config.flirty.enabled}>
             <label className="grid gap-1.5 text-sm">
               <span className="font-semibold">18+-Rolle</span>
@@ -385,8 +394,11 @@ export function JuliaTest({ guildId, canEdit }: { guildId: string; canEdit: bool
   const [result, setResult] = useState<{ ok: boolean; answer?: string; message?: string } | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="card grid gap-3 p-5 text-sm">
-      <p className="font-display text-lg font-semibold">💬 Julia testen</p>
+    <div className="card grid content-start gap-3 p-5 text-sm">
+      <div>
+        <p className="font-display text-lg font-semibold">💬 Julia testen</p>
+        <p className="mt-1 text-xs text-fog-500">Frag Julia direkt hier – sie antwortet mit den gespeicherten Einstellungen, ohne dass du nach Discord wechselst.</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <input aria-label="Testfrage" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={1000} className="input min-w-0 flex-1" />
         <button type="button" className="btn-primary" disabled={!canEdit || pending || !question.trim()} onClick={() => start(async () => setResult(await askJuliaTest(guildId, question)))}>

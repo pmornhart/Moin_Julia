@@ -841,6 +841,14 @@ check(!(await page.getByRole('switch', { name: 'Mods dürfen Julia Einstellungen
 await page.getByRole('switch', { name: 'Mods dürfen Julia Einstellungen ändern lassen' }).click();
 await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 await page.getByText(/Gespeichert/).waitFor();
+// 0.88.0: Dashboard aufgeräumt – Sprungleiste und zuklappbare Bereiche
+const sectionNav = page.getByRole('navigation', { name: 'Bereiche dieser Seite' });
+check(await sectionNav.isVisible(), 'Aufgeräumt: lange Seiten haben eine Sprungleiste');
+await sectionNav.getByRole('button', { name: /Alle zuklappen/ }).click();
+check(!(await page.getByRole('switch', { name: 'Flirt-Ton erlauben' }).isVisible()), 'Aufgeräumt: „Alle zuklappen“ klappt die Bereiche zu');
+await sectionNav.getByRole('button', { name: '😉 Flirt-Ton (nur Erwachsene)' }).click();
+check(await page.getByRole('switch', { name: 'Flirt-Ton erlauben' }).isVisible(), 'Aufgeräumt: Sprung zu einem Bereich klappt ihn auf');
+await page.reload();
 check(
   (await page.getByRole('list', { name: 'Flirt-Ton Voraussetzungen' }).getByText(/Zustimmungen: \d+/).count()) === 1,
   'Flirt-Ton: Checkliste mit Voraussetzungen und Zustimmungen sichtbar',

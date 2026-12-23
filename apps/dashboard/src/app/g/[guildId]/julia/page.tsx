@@ -7,8 +7,7 @@ import { RoyalSettings } from '@/components/RoyalSettings';
 import { VoiceSettings } from '@/components/VoiceSettings';
 import { ActionButton } from '@/components/ActionButton';
 import { VoiceAccessCard } from '@/components/VoiceAccessCard';
-import { FlirtySetupButton } from '@/components/FlirtySetupButton';
-import { resetChannelMode, runJuliaVoiceAccess, setJuliaVoiceAccessAuto, setupFlirty } from './actions';
+import { resetChannelMode, runJuliaVoiceAccess, setJuliaVoiceAccessAuto } from './actions';
 import { requireGuildAccess } from '@/lib/access';
 import { appSettings, oauthRedirectUri } from '@/lib/config';
 import { db } from '@/lib/db';
@@ -114,17 +113,6 @@ export default async function JuliaPage({ params, searchParams }: { params: Prom
           </ul>
         </div>
       )}
-      <section className="card mb-6 grid max-w-4xl gap-3 p-5 text-sm" data-testid="flirty-setup">
-        <div>
-          <h2 className="text-lg font-bold">😉 Flirt-Ton per Knopf</h2>
-          <p className="text-sm text-fog-400">
-            Legt alles an: Rolle „🔞 18+“, den altersbeschränkten Kanal #flirt-ecke (nur mit der Rolle sichtbar, Julia antwortet dort auf jede Nachricht), einen Knopf „Ich bin 18+“ in #rollen zum Abholen der Rolle – und schaltet den Flirt-Ton in Julia ein. Vorhandenes wird übernommen. Zustimmen muss jede Person beim ersten Mal selbst.
-          </p>
-        </div>
-        <div>
-          <FlirtySetupButton label={config.flirty.enabled && config.flirty.adultRoleId ? '🪄 Flirt-Ton neu einrichten' : '🪄 Flirt-Ton komplett einrichten'} run={setupFlirty.bind(null, guildId)} disabled={!canEdit || !!loadError} />
-        </div>
-      </section>
       <JuliaForm
         key={flirtyKey}
         guildId={guildId}

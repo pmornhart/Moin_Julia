@@ -108,17 +108,23 @@ export function NumberField({
  * „🧰 Erweitert anzeigen“ im Modul-Kopf blendet sie ein (siehe ExpertToggle).
  */
 export function SectionCard({ title, description, children, advanced = false }: { title: string; description?: React.ReactNode; children: React.ReactNode; advanced?: boolean }) {
+  // 0.88.0 (Dashboard aufräumen): jeder Bereich lässt sich zuklappen; Felder bleiben dabei im Formular
   return (
-    <section className="card grid gap-5 p-6" {...(advanced ? { 'data-advanced': '' } : {})}>
-      <div>
-        <h2 className="font-display text-lg font-semibold">
-          {title}
-          {advanced && <span className="ml-2 align-middle text-xs font-normal text-fog-500">🧰 Erweitert</span>}
-        </h2>
-        {description && <p className="mt-1 text-sm text-fog-500">{description}</p>}
-      </div>
-      {children}
-    </section>
+    <details open className="section-card card group p-6" data-section={title} {...(advanced ? { 'data-advanced': '' } : {})}>
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 className="font-display text-lg font-semibold">
+            {title}
+            {advanced && <span className="ml-2 align-middle text-xs font-normal text-fog-500">🧰 Erweitert</span>}
+          </h2>
+          {description && <p className="mt-1 text-sm text-fog-500">{description}</p>}
+        </div>
+        <span aria-hidden className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg border border-ink-700 text-xs text-fog-500 transition group-open:rotate-180 group-hover:border-ink-600 group-hover:text-fog-300">
+          ▾
+        </span>
+      </summary>
+      <div className="mt-5 grid gap-5">{children}</div>
+    </details>
   );
 }
 

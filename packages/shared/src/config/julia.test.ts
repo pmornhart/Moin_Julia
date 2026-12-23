@@ -136,3 +136,14 @@ describe('Texte aufteilen (/julia frage)', () => {
     expect(chunkText('kurz')).toEqual(['kurz']);
   });
 });
+
+describe('Antwort ohne Sprecher-Kennzeichnung (Fehler Philip 23.12.)', () => {
+  it('entfernt [Bot]:, [Julia]: und Julia: am Anfang', async () => {
+    const { stripSpeakerPrefix } = await import('./julia.js');
+    expect(stripSpeakerPrefix('[Bot]: Servus Morni! Gelle?')).toBe('Servus Morni! Gelle?');
+    expect(stripSpeakerPrefix('Julia: Moin!')).toBe('Moin!');
+    expect(stripSpeakerPrefix('[Moin_Julia]: Hallo\n[Bot]: Und noch was')).toBe('Hallo\nUnd noch was');
+    expect(stripSpeakerPrefix('Uhrzeit: 12 Uhr')).toBe('Uhrzeit: 12 Uhr');
+    expect(stripSpeakerPrefix('Schau mal [hier] rein')).toBe('Schau mal [hier] rein');
+  });
+});

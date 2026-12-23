@@ -651,7 +651,8 @@ export async function setupFlirty(guildId: string): Promise<ActionResult> {
   }
 
   // Julia: Flirt-Ton an, Rolle eintragen, im Flirt-Kanal auf jede Nachricht antworten
-  const chatChannelIds = current.chatChannelIds.includes(channelId) ? current.chatChannelIds : [...current.chatChannelIds, channelId].slice(-20);
+  // Demo: kein ausgedachter Kanal in der Chat-Kanal-Liste (sonst steht dort „unbekannt (…)“)
+  const chatChannelIds = guildId === DEMO_GUILD_ID || current.chatChannelIds.includes(channelId) ? current.chatChannelIds : [...current.chatChannelIds, channelId].slice(-20);
   await saveModuleConfig(guildId, 'julia', { ...current, flirty: { enabled: true, adultRoleId: roleId }, chatChannelIds }, session.userId);
   if (await ensureModuleOn(guildId, 'julia', session.userId)) done.push('Julia eingeschaltet');
   done.push('Flirt-Ton in Julia eingeschaltet');
